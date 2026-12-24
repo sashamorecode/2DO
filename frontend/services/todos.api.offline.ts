@@ -434,8 +434,9 @@ export function useOfflineTodoOps(qc: QueryClient, userId: string): OfflineTodoO
 
   // Goes through the queue rather than PUT: rapid taps coalesce into the latest
   // snapshot, so an earlier response cannot untick a step ticked after it.
+  // Never cancel list fetches here: that restores the list as it was before the
+  // fetch, which is empty just after launch. fetchTodos keeps the change instead.
   async function patchTodo(id: string, patch: (todo: Todo) => TodoPatch): Promise<void> {
-    await qc.cancelQueries({ queryKey: ['todos'] });
     const todo = qc.getQueryData<Todo[]>(['todos', 'pending'])?.find((t) => t.id === id);
     if (!todo) throw new Error(`Cannot change task ${id}: it is not in the pending list`);
     const updated = { ...todo, ...patch(todo), updated_at: new Date().toISOString() };
@@ -445,9 +446,8 @@ export function useOfflineTodoOps(qc: QueryClient, userId: string): OfflineTodoO
   }
 
   async function reorderTodos(orderedIds: string[]): Promise<void> {
-    // Cancel stale fetches before writing, then queue all ranks as one sync
-    // batch. Queue entries survive restarts and coalesce during repeated drags.
-    await qc.cancelQueries({ queryKey: ['todos'] });
+    // Queue all ranks as one sync batch. Queue entries survive restarts and
+    // coalesce during repeated drags.
     const updates = orderTodoGroup(qc.getQueryData<Todo[]>(['todos', 'pending']) ?? [], orderedIds);
     const now = new Date().toISOString();
     for (const todo of updates) {
@@ -464,7 +464,7 @@ export function useOfflineTodoOps(qc: QueryClient, userId: string): OfflineTodoO
     deleteTodo: (id) => trackWrite(id, () => deleteTodo(id)),
     completeTodo: (id) => trackWrite(id, () => completeTodo(id)),
     reopenTodo: (id) => trackWrite(id, () => reopenTodo(id)),
-    patchTodo,
+    patchTodo: (id, patch) => trackWrite(id, () => patchTodo(id, patch)),
     reorderTodos,
     refreshPendingCount,
   };

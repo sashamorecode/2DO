@@ -97,13 +97,13 @@ function offlineOps({ todosApi, pending }) {
     './sync': { processSyncQueue: async () => {} },
   });
   const qc = {
-    cancelQueries: async () => {},
     getQueryData: key => cache.get(key.join()),
     setQueryData: (key, update) => cache.set(key.join(), typeof update === 'function' ? update(cache.get(key.join())) : update),
     removeQueries: ({ queryKey }) => cache.delete(queryKey.join()),
   };
   return {
     ops: useOfflineTodoOps(qc, 'user'), cache, queue: () => queue,
+    fetchFull: status => fetchTodos(qc, status),
     fetch: status => fetchTodos(qc, status).then(todos => todos.map(todo => todo.id)),
   };
 }
@@ -164,6 +164,17 @@ test('a list requested before a completion cannot bring the task back', async ()
   await ops.completeTodo('task');
   release();
   assert.deepEqual(await Promise.all(lists), [['other'], ['task']]);
+});
+
+test('a step ticked while the list is loading survives the response', async () => {
+  const steps = [{ id: 'a', name: 'a', position: 0, completed: false }];
+  const { list, release } = lateLists([pendingTask({ steps })]);
+  const { ops, cache, fetchFull } = offlineOps({ pending: [pendingTask({ steps })], todosApi: { list } });
+  const pending = fetchFull('pending');
+  await ops.patchTodo('task', todo => ({ steps: todo.steps.map(step => ({ ...step, completed: true })) }));
+  assert.equal(cache.get('todos,pending')[0].steps[0].completed, true);
+  release();
+  assert.equal((await pending)[0].steps[0].completed, true);
 });
 
 test('a list answered while a change is still saving keeps the change', async () => {
