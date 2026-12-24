@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
+import { leaveDetail } from '../../../components/ui/ContainerTransform';
 import { Screen } from '../../../components/ui/Screen';
 import { TodoForm } from '../../../components/todo/TodoForm';
 import { CreateTodoInput } from '../../../services/todos.api';
@@ -28,7 +29,7 @@ export default function NewTodoScreen() {
 
   async function handleSubmit(data: CreateTodoInput) {
     await save(data);
-    router.replace('/(app)');
+    await leaveDetail(() => router.replace('/(app)'));
   }
 
   return (

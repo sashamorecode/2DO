@@ -1,10 +1,12 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import React, { useRef } from 'react';
+import { View, Text, TouchableOpacity, Pressable, StyleSheet } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { CheckCircle2, RotateCcw, Lock } from 'lucide-react-native';
 import { colors } from '../../constants/colors';
 import { control, font, icon, radius, space } from '../../constants/layout';
 import { Todo } from '../../services/todos.api';
 import { TagChip } from './TagChip';
+import { useExpandingCard } from '../ui/ContainerTransform';
 import { formatDateTimeInTimeZone } from '../../services/timezone';
 import { useAuthStore } from '../../store/authStore';
 
@@ -16,6 +18,7 @@ interface Props {
 }
 
 export function FinishedRow({ todo, onReopen, onPress, ownerLabel }: Props) {
+  const cardRef = useRef<View>(null);
   const timezone = useAuthStore((s) => s.user?.timezone);
   const finishedAt = todo.completed_at
     ? formatDateTimeInTimeZone(todo.completed_at, timezone, {
@@ -25,9 +28,18 @@ export function FinishedRow({ todo, onReopen, onPress, ownerLabel }: Props) {
         minute: '2-digit',
       })
     : null;
-  return (
-    <View style={styles.card}>
-      <TouchableOpacity accessibilityRole={onPress ? "button" : undefined} accessibilityHint="Opens task details" style={styles.left} onPress={onPress} activeOpacity={0.85} disabled={!onPress}>
+  const contents = (
+    <>
+      <Pressable
+        accessibilityRole={onPress ? 'button' : undefined}
+        accessibilityHint="Opens task details"
+        style={styles.left}
+        onPress={() => { if (onPress) expand(onPress); }}
+        onPressIn={() => pressHandlers.onPressIn()}
+        onPressOut={() => pressHandlers.onPressOut()}
+        unstable_pressDelay={60}
+        disabled={!onPress}
+      >
         <CheckCircle2 size={icon.md} color={colors.success} strokeWidth={2.2} />
         <View style={styles.content}>
           <View style={styles.titleRow}>
@@ -48,7 +60,7 @@ export function FinishedRow({ todo, onReopen, onPress, ownerLabel }: Props) {
             ))}
           </View>
         </View>
-      </TouchableOpacity>
+      </Pressable>
       {onReopen ? (
         <TouchableOpacity
           onPress={onReopen}
@@ -59,8 +71,11 @@ export function FinishedRow({ todo, onReopen, onPress, ownerLabel }: Props) {
           <RotateCcw size={icon.sm} color={colors.accentLight} strokeWidth={2.2} />
         </TouchableOpacity>
       ) : null}
-    </View>
+    </>
   );
+  const { expand, pressHandlers, pressStyle } = useExpandingCard(todo.id, cardRef, styles.card, contents);
+
+  return <Animated.View ref={cardRef} collapsable={false} style={[styles.card, pressStyle]}>{contents}</Animated.View>;
 }
 
 const styles = StyleSheet.create({

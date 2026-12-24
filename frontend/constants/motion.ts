@@ -6,6 +6,9 @@ import { Easing, FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-nat
 // changes remain legible. Pick the variant per call site with useReducedMotion().
 export const easeOut = Easing.bezier(0.23, 1, 0.32, 1);
 export const easeInOut = Easing.bezier(0.77, 0, 0.175, 1);
+// Starts with weight and settles long: a surface being moved, not a fade.
+export const containerEase = Easing.bezier(0.2, 0, 0, 1);
+export const pressSpring = { mass: 0.4, stiffness: 420, damping: 20 };
 // React Navigation transitions run on RN Animated, which needs RN's own Easing.
 export const navEaseOut = RNEasing.bezier(0.23, 1, 0.32, 1);
 

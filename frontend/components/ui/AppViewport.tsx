@@ -2,6 +2,7 @@ import { PropsWithChildren } from 'react';
 import { usePathname } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { colors } from '../../constants/colors';
 import { Snowfall } from '../theme/Snowfall';
 
 // Own keyboard avoidance once, above navigation, so every screen and its
@@ -18,5 +19,5 @@ export function AppViewport({ children }: PropsWithChildren) {
 }
 
 const styles = StyleSheet.create({
-  viewport: { flex: 1, minHeight: 0, overflow: 'hidden' },
+  viewport: { flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: colors.bg },
 });

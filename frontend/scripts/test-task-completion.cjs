@@ -14,6 +14,7 @@ function setup(measure, failCelebration = false, reducedMotion = false) {
     if(name==='react-native')return {View:'View',Text:'Text',TouchableOpacity:'TouchableOpacity',ActivityIndicator:'ActivityIndicator',StyleSheet:{create:x=>x}};
     if(name.includes('/useReducedMotion'))return {useReducedMotion:()=>reducedMotion};
     if(name.includes('/Celebration'))return {celebrate:()=>{if(failCelebration)throw Error('overlay unavailable');celebrations++}};
+    if(name.includes('/ContainerTransform'))return {useExpandingCard:()=>({pressHandlers:{}})};
     if(name.includes('/colors'))return {colors:{}};
     if(name.includes('/priorities'))return {PRIORITIES:{B:{color:'blue'}}};
     return new Proxy({}, {get:(_,key)=>key});

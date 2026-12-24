@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, Pressable, StyleSheet } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { Lock } from 'lucide-react-native';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { colors } from '../../constants/colors';
@@ -11,6 +12,7 @@ import { DateLabels } from './DateLabels';
 import { TagChip } from './TagChip';
 import { Button } from '../ui/Button';
 import { CheckBox } from '../ui/CheckBox';
+import { useExpandingCard } from '../ui/ContainerTransform';
 import { CompletionButton } from '../completion/CompletionButton';
 import { celebrate } from '../completion/Celebration';
 
@@ -87,10 +89,13 @@ export function TodoCard({
   const contents = (<>
     <View style={styles.row}>
       {!readOnly ? <CompletionButton color={PRIORITIES[todo.priority].color} disabled={completing || !onComplete} onComplete={handleComplete} accessibilityLabel={`Complete ${todo.title}`} /> : null}
-      <TouchableOpacity
+      <Pressable
         style={[styles.content, readOnly && styles.contentReadOnly]}
-        onPress={() => onPress?.(todo)}
-        activeOpacity={0.85}
+        onPress={() => expand(() => onPress?.(todo))}
+        onPressIn={() => pressHandlers.onPressIn()}
+        onPressOut={() => pressHandlers.onPressOut()}
+        // Long enough that starting a scroll on a card does not press it.
+        unstable_pressDelay={60}
         disabled={!onPress || completing}
         accessibilityRole={onPress ? 'button' : undefined}
         accessibilityHint={onPress ? 'Opens task details' : undefined}
@@ -111,7 +116,7 @@ export function TodoCard({
             </Text>
           ) : null}
         </View>
-      </TouchableOpacity>
+      </Pressable>
       {onActionPress && actionTitle ? (
         <Button
           size="sm"
@@ -142,10 +147,12 @@ export function TodoCard({
     ) : null}
   </>);
 
+  const { expand, pressHandlers, pressStyle } = useExpandingCard(todo.id, cardRef, styles.card, contents);
+
   return (
-    <View ref={cardRef} collapsable={false} style={styles.card}>
+    <Animated.View ref={cardRef} collapsable={false} style={[styles.card, pressStyle]}>
       {contents}
-    </View>
+    </Animated.View>
   );
 }
 

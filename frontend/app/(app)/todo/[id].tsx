@@ -6,6 +6,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Timer, Trash2, Users } from 'lucide-react-native';
 import { colors } from '../../../constants/colors';
 import { font, icon, space } from '../../../constants/layout';
+import { leaveDetail } from '../../../components/ui/ContainerTransform';
 import { LoadState } from '../../../components/ui/LoadState';
 import { OfflineBanner } from '../../../components/ui/OfflineBanner';
 import { Screen } from '../../../components/ui/Screen';
@@ -45,7 +46,7 @@ export default function EditTodoScreen() {
       useFocusStore.getState().stopFor(id!);
       qc.invalidateQueries({ queryKey: ['todos'] });
       refreshPending();
-      router.replace('/(app)');
+      void leaveDetail(() => router.replace('/(app)'));
     },
     onError: (error: any) => {
       suspendAutoSaveRef.current = false;
@@ -62,7 +63,7 @@ export default function EditTodoScreen() {
 
   async function handleSubmit(data: CreateTodoInput) {
     await save(data);
-    router.replace('/(app)');
+    await leaveDetail(() => router.replace('/(app)'));
   }
 
   function confirmDelete() {
