@@ -119,9 +119,9 @@ function optimisticTodo(input: CreateTodoInput, userId: string, qc: QueryClient)
   };
 }
 
-/** Prepend a todo to the pending list cache. */
+/** Prepend a todo to the pending list cache. A refetch may have listed it already. */
 function prependToPendingCache(qc: QueryClient, todo: Todo): void {
-  qc.setQueryData<Todo[]>(['todos', 'pending'], (old) => [todo, ...(old ?? [])]);
+  qc.setQueryData<Todo[]>(['todos', 'pending'], (old) => [todo, ...(old ?? []).filter((t) => t.id !== todo.id)]);
 }
 
 /** Remove a todo from all local caches. */
@@ -153,6 +153,66 @@ type TodoPatch = Partial<Pick<Todo, 'steps' | 'planned_at'>>;
 // Completions still waiting for the server, so an undo can follow them in order.
 const completionsInFlight = new Map<string, Promise<Todo>>();
 
+interface TodoWrite {
+  id: string;
+  endedAt: number;
+}
+
+// Counts finished writes, so a list read can tell which ones it overlapped.
+let writeClock = 0;
+const writes = new Set<TodoWrite>();
+
+async function trackWrite<T>(id: string, run: (write: TodoWrite) => Promise<T>): Promise<T> {
+  const write = { id, endedAt: Infinity };
+  writes.add(write);
+  try {
+    return await run(write);
+  } finally {
+    write.endedAt = ++writeClock;
+  }
+}
+
+function queuedTodoOps(): Array<[string, 'upsert' | 'delete']> {
+  return useOfflineQueue.getState().queue
+    .filter((entry) => entry.resource === 'todo')
+    .map((entry) => [entry.resourceId, entry.op]);
+}
+
+/**
+ * Fetch one of the user's lists. The response may predate a change made on this
+ * device while it was loading, or one the server has not accepted yet, so those
+ * tasks keep their local copy. Otherwise a ticked task would come back.
+ */
+export async function fetchTodos(qc: QueryClient, status: Todo['status']): Promise<Todo[]> {
+  const startedAt = writeClock;
+  const queuedAtStart = queuedTodoOps();
+  const server = await todosApi.list({ status });
+  const queued = new Map([...queuedAtStart, ...queuedTodoOps()]);
+  const changedIds = new Set([
+    ...queued.keys(),
+    ...[...writes].filter((write) => write.endedAt > startedAt).map((write) => write.id),
+  ]);
+
+  const cached = [
+    ...(qc.getQueryData<Todo[]>(['todos', 'pending']) ?? []),
+    ...(qc.getQueryData<Todo[]>(['todos', 'completed']) ?? []),
+  ];
+  const local = new Map<string, Todo>();
+  for (const id of changedIds) {
+    const todo = cached.find((t) => t.id === id) ?? qc.getQueryData<Todo>(['todo', id]);
+    if (todo) local.set(id, todo);
+  }
+
+  const listed = new Set(server.map((todo) => todo.id));
+  return [
+    ...[...local.values()].filter((todo) => !listed.has(todo.id)),
+    ...server
+      // With no local copy the task was deleted here, unless a queued edit outlived the cache.
+      .filter((todo) => !changedIds.has(todo.id) || local.has(todo.id) || queued.get(todo.id) === 'upsert')
+      .map((todo) => local.get(todo.id) ?? todo),
+  ].filter((todo) => todo.status === status);
+}
+
 export interface OfflineTodoOps {
   createTodo: (input: CreateTodoInput) => Promise<Todo>;
   updateTodo: (id: string, input: CreateTodoInput) => Promise<Todo>;
@@ -179,18 +239,21 @@ export function useOfflineTodoOps(qc: QueryClient, userId: string): OfflineTodoO
     prependToPendingCache(qc, optimistic);
 
     if (getIsOnline()) {
-      try {
-        const server = await todosApi.create(input);
-        // Replace the optimistic todo with the server version.
-        removeFromCaches(qc, optimistic.id);
-        prependToPendingCache(qc, server);
-        qc.setQueryData(['todo', server.id], server);
-        return server;
-      } catch {
-        // API failed — keep optimistic copy and queue.
-        enqueueTodoUpsert(optimistic, input.tag_ids);
-        return optimistic;
-      }
+      return trackWrite(optimistic.id, async (write) => {
+        try {
+          const server = await todosApi.create(input);
+          // Replace the optimistic todo with the server version.
+          write.id = server.id;
+          removeFromCaches(qc, optimistic.id);
+          prependToPendingCache(qc, server);
+          qc.setQueryData(['todo', server.id], server);
+          return server;
+        } catch {
+          // API failed — keep optimistic copy and queue.
+          enqueueTodoUpsert(optimistic, input.tag_ids);
+          return optimistic;
+        }
+      });
     } else {
       enqueueTodoUpsert(optimistic, input.tag_ids);
       return optimistic;
@@ -397,10 +460,10 @@ export function useOfflineTodoOps(qc: QueryClient, userId: string): OfflineTodoO
 
   return {
     createTodo,
-    updateTodo,
-    deleteTodo,
-    completeTodo,
-    reopenTodo,
+    updateTodo: (id, input) => trackWrite(id, () => updateTodo(id, input)),
+    deleteTodo: (id) => trackWrite(id, () => deleteTodo(id)),
+    completeTodo: (id) => trackWrite(id, () => completeTodo(id)),
+    reopenTodo: (id) => trackWrite(id, () => reopenTodo(id)),
     patchTodo,
     reorderTodos,
     refreshPendingCount,

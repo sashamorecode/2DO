@@ -17,8 +17,8 @@ import { AppDialog } from '../../services/appDialog';
 import { formatCountdown, rankForFocus } from '../../services/focus';
 import { doDateInDays } from '../../services/timezone';
 import { countDoneOn } from '../../services/todoDates';
-import { todosApi, Todo } from '../../services/todos.api';
-import { useOfflineTodoOps } from '../../services/todos.api.offline';
+import { Todo } from '../../services/todos.api';
+import { fetchTodos, useOfflineTodoOps } from '../../services/todos.api.offline';
 import { useAuthStore } from '../../store/authStore';
 import { useFocusStore } from '../../store/focusStore';
 
@@ -31,7 +31,7 @@ export default function FocusScreen() {
   const router = useRouter();
   const timezone = useAuthStore((s) => s.user?.timezone);
   const todayKey = useTodayKey(timezone);
-  const pending = useQuery({ queryKey: ['todos', 'pending'], queryFn: () => todosApi.list({ status: 'pending' }) });
+  const pending = useQuery({ queryKey: ['todos', 'pending'], queryFn: ({ client }) => fetchTodos(client, 'pending') });
   const [note, setNote] = useState('');
 
   const ranked = rankForFocus(pending.data ?? [], todayKey, timezone);
@@ -88,7 +88,7 @@ function FocusTask({ todo, next, onNext, onLeave }: {
   const user = useAuthStore((s) => s.user);
   const todayKey = useTodayKey(user?.timezone);
   const { completeTodo, reopenTodo, patchTodo } = useOfflineTodoOps(queryClient, user?.id ?? '');
-  const completed = useQuery({ queryKey: ['todos', 'completed'], queryFn: () => todosApi.list({ status: 'completed' }) });
+  const completed = useQuery({ queryKey: ['todos', 'completed'], queryFn: ({ client }) => fetchTodos(client, 'completed') });
   const stopFor = useFocusStore((s) => s.stopFor);
   const titleRef = useRef<View>(null);
   const [done, setDone] = useState<Todo | null>(null);

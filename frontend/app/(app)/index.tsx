@@ -48,7 +48,7 @@ import { PRIORITIES, PRIORITY_ORDER } from '../../constants/priorities';
 import { SessionCard } from '../../components/bodyDouble/SessionCard';
 import { doDateInDays, formatDateTimeInTimeZone } from '../../services/timezone';
 import { useOfflineStore } from '../../store/offlineStore';
-import { useOfflineTodoOps } from '../../services/todos.api.offline';
+import { fetchTodos, useOfflineTodoOps } from '../../services/todos.api.offline';
 import { sortTodoGroup } from '../../services/todoOrder';
 import { ReorderableTaskBoard } from '../../components/todo/ReorderableTaskBoard';
 import { countDoneOn, isTodoForToday } from '../../services/todoDates';
@@ -130,13 +130,13 @@ export default function TasksScreen() {
 
   const myPendingQuery = useQuery({
     queryKey: ['todos', 'pending'],
-    queryFn: () => todosApi.list({ status: 'pending' }),
+    queryFn: ({ client }) => fetchTodos(client, 'pending'),
     enabled: primaryTab === 'mine' && secondaryTab !== 'done',
   });
 
   const myDoneQuery = useQuery({
     queryKey: ['todos', 'completed'],
-    queryFn: () => todosApi.list({ status: 'completed' }),
+    queryFn: ({ client }) => fetchTodos(client, 'completed'),
     // Also feeds the count of what got done today.
     enabled: primaryTab === 'mine',
   });

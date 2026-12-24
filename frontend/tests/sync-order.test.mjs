@@ -87,7 +87,7 @@ test('completion while an order is saving follows the same queue', async () => {
 function offlineOps({ todosApi, pending }) {
   let queue = [];
   const cache = new Map([['todos,pending', pending], ['todos,completed', []]]);
-  const { useOfflineTodoOps } = loadService('todos.api.offline', {
+  const { fetchTodos, useOfflineTodoOps } = loadService('todos.api.offline', {
     './networkStatus': { getIsOnline: () => true },
     './offlineQueue': { useOfflineQueue: { getState: () => ({
       queue, enqueue: mutation => { queue = [...queue.filter(m => m.resourceId !== mutation.resourceId), mutation]; },
@@ -100,8 +100,12 @@ function offlineOps({ todosApi, pending }) {
     cancelQueries: async () => {},
     getQueryData: key => cache.get(key.join()),
     setQueryData: (key, update) => cache.set(key.join(), typeof update === 'function' ? update(cache.get(key.join())) : update),
+    removeQueries: ({ queryKey }) => cache.delete(queryKey.join()),
   };
-  return { ops: useOfflineTodoOps(qc, 'user'), cache, queue: () => queue };
+  return {
+    ops: useOfflineTodoOps(qc, 'user'), cache, queue: () => queue,
+    fetch: status => fetchTodos(qc, status).then(todos => todos.map(todo => todo.id)),
+  };
 }
 const pendingTask = (extra = {}) => ({ id: 'task', title: 'Task', user_id: 'user', priority: 'B', status: 'pending', tags: [], steps: [], ...extra });
 
@@ -140,4 +144,68 @@ test('ticking steps quickly keeps every tick', async () => {
   await Promise.all([tick(0), tick(1)]);
   assert.deepEqual(queue().map(entry => entry.payload.steps.map(step => step.completed)), [[true, true]]);
   await assert.rejects(ops.patchTodo('missing', () => ({})), /missing/);
+});
+
+// Holds each list response back until the test releases it.
+function lateLists(rows) {
+  const release = [];
+  return { release: () => release.splice(0).forEach(send => send()), list: ({ status }) => new Promise(resolve => {
+    release.push(() => resolve(rows.filter(todo => todo.status === status)));
+  }) };
+}
+
+test('a list requested before a completion cannot bring the task back', async () => {
+  const other = pendingTask({ id: 'other' });
+  const { list, release } = lateLists([pendingTask(), other]);
+  const { ops, fetch } = offlineOps({ pending: [pendingTask(), other], todosApi: {
+    list, complete: async () => pendingTask({ status: 'completed' }),
+  } });
+  const lists = [fetch('pending'), fetch('completed')];
+  await ops.completeTodo('task');
+  release();
+  assert.deepEqual(await Promise.all(lists), [['other'], ['task']]);
+});
+
+test('a list answered while a change is still saving keeps the change', async () => {
+  let save;
+  const { ops, fetch } = offlineOps({ pending: [pendingTask()], todosApi: {
+    list: async ({ status }) => status === 'pending' ? [pendingTask()] : [],
+    complete: () => new Promise(resolve => { save = () => resolve(pendingTask({ status: 'completed' })); }),
+  } });
+  const completing = ops.completeTodo('task');
+  assert.deepEqual([await fetch('pending'), await fetch('completed')], [[], ['task']]);
+  save();
+  await completing;
+});
+
+test('a refresh after a failed save keeps the change until it syncs', async () => {
+  const { ops, fetch } = offlineOps({ pending: [pendingTask(), pendingTask({ id: 'gone' })], todosApi: {
+    list: async ({ status }) => status === 'pending' ? [pendingTask(), pendingTask({ id: 'gone' })] : [],
+    complete: async () => { throw new Error('Network'); },
+    delete: async () => { throw new Error('Network'); },
+  } });
+  await ops.completeTodo('task');
+  await ops.deleteTodo('gone');
+  assert.deepEqual([await fetch('pending'), await fetch('completed')], [[], ['task']]);
+});
+
+test('a list requested before a delete or a new task shows neither the old task nor a duplicate', async () => {
+  const { list, release } = lateLists([pendingTask()]);
+  const { ops, fetch } = offlineOps({ pending: [pendingTask()], todosApi: {
+    list, delete: async () => {}, create: async () => pendingTask({ id: 'new' }),
+  } });
+  const pending = fetch('pending');
+  await ops.deleteTodo('task');
+  await ops.createTodo({ title: 'New', priority: 'B' });
+  release();
+  assert.deepEqual(await pending, ['new']);
+});
+
+test('a list requested after a change has saved is the server copy', async () => {
+  const rows = [pendingTask({ id: 'elsewhere' })];
+  const { ops, fetch } = offlineOps({ pending: [pendingTask()], todosApi: {
+    list: async () => rows, complete: async () => pendingTask({ status: 'completed' }),
+  } });
+  await ops.completeTodo('task');
+  assert.deepEqual(await fetch('pending'), ['elsewhere']);
 });
