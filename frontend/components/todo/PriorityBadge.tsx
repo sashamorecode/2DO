@@ -1,6 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Flame, Star, Leaf } from 'lucide-react-native';
+import { tint } from '../../constants/colors';
+import { font, icon, radius, space } from '../../constants/layout';
 import { Priority, PRIORITIES } from '../../constants/priorities';
 
 const ICONS: Record<Priority, typeof Flame> = {
@@ -13,8 +15,8 @@ export function PriorityBadge({ priority }: { priority: Priority }) {
   const { label, color } = PRIORITIES[priority];
   const Icon = ICONS[priority];
   return (
-    <View style={[styles.badge, { backgroundColor: color + '22', borderColor: color }]}>
-      <Icon size={11} color={color} strokeWidth={2.6} />
+    <View style={[styles.badge, tint(color)]}>
+      <Icon size={icon.xs} color={color} strokeWidth={2.5} />
       <Text style={[styles.label, { color }]}>{label}</Text>
     </View>
   );
@@ -25,12 +27,12 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 999,
+    gap: space.xs,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xxs,
+    borderRadius: radius.pill,
     borderWidth: 1,
     alignSelf: 'flex-start',
   },
-  label: { flexShrink: 1, minWidth: 0, fontWeight: '800', fontSize: 11 },
+  label: { flexShrink: 1, minWidth: 0, fontWeight: '700', fontSize: font.badge },
 });

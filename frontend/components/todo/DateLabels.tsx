@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { AlertTriangle, CalendarCheck, Clock } from 'lucide-react-native';
 import { colors } from '../../constants/colors';
+import { font, icon, space } from '../../constants/layout';
 import type { Todo } from '../../services/todos.api';
 import { describeTodoDates } from '../../services/todoDates';
 import { useAuthStore } from '../../store/authStore';
@@ -14,7 +15,7 @@ export function DateLabels({ todo }: { todo: Todo }) {
     const Icon = tone === 'late' ? AlertTriangle : kind === 'do' ? CalendarCheck : Clock;
     return (
       <View key={kind} style={styles.label}>
-        <Icon size={12} color={TONES[tone]} strokeWidth={2.6} />
+        <Icon size={icon.xs} color={TONES[tone]} strokeWidth={2.5} />
         <Text style={[styles.text, { color: TONES[tone] }]}>{text}</Text>
       </View>
     );
@@ -22,6 +23,6 @@ export function DateLabels({ todo }: { todo: Todo }) {
 }
 
 const styles = StyleSheet.create({
-  label: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  text: { fontSize: 12, fontWeight: '700' },
+  label: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  text: { fontSize: font.caption, fontWeight: '700' },
 });

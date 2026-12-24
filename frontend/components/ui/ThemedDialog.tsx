@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { Modal, View, Text, Pressable, ScrollView, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 import Animated, { cancelAnimation, ReduceMotion, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { colors } from '../../constants/colors';
+import { control, font, radius, space } from '../../constants/layout';
 import { easeInOut, easeOut } from '../../constants/motion';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { DialogAction } from '../../services/appDialog';
@@ -86,14 +87,14 @@ export function DialogActions({ actions }: { actions: Array<DialogAction & { dis
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
+  overlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: space.xl },
   backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: '#00000099' },
-  card: { width: '100%', maxWidth: 420, maxHeight: '90%', borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
-  content: { padding: 20, gap: 16 },
-  title: { color: colors.text, fontSize: 21, fontWeight: '800' },
-  actions: { padding: 16, paddingTop: 0, gap: 8 },
-  button: { minHeight: 46, padding: 12, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.surfaceAlt },
+  card: { width: '100%', maxWidth: 420, maxHeight: '90%', borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
+  content: { padding: space.lg, gap: space.lg },
+  title: { color: colors.text, fontSize: font.heading, fontWeight: '800' },
+  actions: { padding: space.lg, paddingTop: 0, gap: space.sm },
+  button: { minHeight: control.md, padding: space.md, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, backgroundColor: colors.surfaceAlt },
   primary: { backgroundColor: colors.accent },
   destructive: { backgroundColor: colors.error },
-  buttonText: { color: colors.text, fontSize: 15, fontWeight: '700', textAlign: 'center' },
+  buttonText: { color: colors.text, fontSize: font.title, fontWeight: '700', textAlign: 'center' },
 });

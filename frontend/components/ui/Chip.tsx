@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity } from 'react-native';
-import { colors } from '../../constants/colors';
+import { colors, tint } from '../../constants/colors';
+import { control, font, radius, space } from '../../constants/layout';
 
 interface Props {
   label: string;
@@ -12,7 +13,7 @@ interface Props {
   accessibilityRole?: 'button' | 'checkbox' | 'radio';
 }
 
-// Drawn at 34pt so rows of choices stay compact; the slop keeps a 44pt target.
+// Drawn at 36pt so rows of choices stay compact; the slop keeps a 44pt target.
 export function Chip({ label, onPress, selected, color = colors.accentLight, disabled, accessibilityLabel = label, accessibilityRole = 'button' }: Props) {
   return (
     <TouchableOpacity
@@ -21,8 +22,8 @@ export function Chip({ label, onPress, selected, color = colors.accentLight, dis
       accessibilityState={accessibilityRole === 'button' ? { disabled: !!disabled } : { checked: !!selected, disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      hitSlop={{ top: 5, bottom: 5 }}
-      style={[styles.chip, selected && { borderColor: color, backgroundColor: `${color}2E` }]}
+      hitSlop={{ top: space.xs, bottom: space.xs }}
+      style={[styles.chip, selected && { ...tint(color), borderColor: color }]}
     >
       <Text numberOfLines={1} style={[styles.text, { color: selected ? color : colors.textMuted }]}>{selected ? `✓ ${label}` : label}</Text>
     </TouchableOpacity>
@@ -31,13 +32,13 @@ export function Chip({ label, onPress, selected, color = colors.accentLight, dis
 
 const styles = StyleSheet.create({
   chip: {
-    minHeight: 34,
+    minHeight: control.chip,
     maxWidth: '100%',
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 999,
-    paddingHorizontal: 9,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.sm,
   },
-  text: { fontSize: 13, fontWeight: '700' },
+  text: { fontSize: font.label, fontWeight: '700' },
 });

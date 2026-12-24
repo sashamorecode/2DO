@@ -1,7 +1,7 @@
 import Animated, { LayoutAnimationConfig, LinearTransition } from 'react-native-reanimated';
 import { disclosureEnter, disclosureExit, easeOut, gentleEnter, gentleExit, gentleLayout, listLayout, rowEnter } from '../../constants/motion';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { completionLayout, completionExit, completionEnter, countEnter } from '../../components/completion/CompletionLayout';
+import { completionLayout, completionExit, completionEnter } from '../../components/completion/CompletionLayout';
 import { AppDialog } from '../../services/appDialog';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -29,7 +29,11 @@ import {
   CloudOff,
 } from 'lucide-react-native';
 import { colors } from '../../constants/colors';
+import { avatar, control, font, icon, radius, space } from '../../constants/layout';
 import { ChristmasArtwork } from '../../components/theme/ChristmasArtwork';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { OfflineBanner } from '../../components/ui/OfflineBanner';
+import { SectionHeader } from '../../components/ui/SectionHeader';
 import { LoadState } from '../../components/ui/LoadState';
 import { Button } from '../../components/ui/Button';
 import { Chip } from '../../components/ui/Chip';
@@ -338,13 +342,13 @@ export default function TasksScreen() {
   const blocked = !hasData && (activeQuery.isPending || activeQuery.isError);
   const filteredEmpty = filterCount > 0 ? (
     <EmptyState
-      icon={<SlidersHorizontal size={32} color={colors.accentLight} />}
+      Icon={SlidersHorizontal}
       title="No tasks match these filters"
       description="Try clearing your filters to see the rest of your tasks."
       action={<Button title="Clear filters" variant="secondary" onPress={clearFilters} />}
     />
   ) : undefined;
-  const todayLabel = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'short', day: 'numeric', timeZone: timezone }).format(new Date());
+  const todayLabel = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: timezone }).format(new Date());
 
   const onRefresh = () => {
     if (secondaryTab === 'calendar') bodyDoubleSessionsQuery.refetch();
@@ -384,17 +388,17 @@ export default function TasksScreen() {
             </View>
             {!isOnline ? (
               <View style={styles.statusRow}>
-                <WifiOff size={12} color={colors.warning} strokeWidth={2.5} />
+                <WifiOff size={icon.xs} color={colors.warning} strokeWidth={2.5} />
                 <Text style={[styles.statusText, { color: colors.warning }]}>Offline</Text>
               </View>
             ) : pendingChanges > 0 ? (
               <View style={styles.statusRow}>
-                <CloudOff size={12} color={colors.accentLight} strokeWidth={2.5} />
+                <CloudOff size={icon.xs} color={colors.accentLight} strokeWidth={2.5} />
                 <Text style={[styles.statusText, { color: colors.accentLight }]}>{pendingChanges} to sync</Text>
               </View>
             ) : primaryTab === 'mine' && doneToday > 0 ? (
               <View style={styles.statusRow}>
-                <CheckCircle2 size={12} color={colors.success} strokeWidth={2.5} />
+                <CheckCircle2 size={icon.xs} color={colors.success} strokeWidth={2.5} />
                 <Text style={[styles.statusText, { color: colors.success }]}>{doneToday} done today</Text>
               </View>
             ) : null}
@@ -435,7 +439,7 @@ export default function TasksScreen() {
               accessibilityLabel={filterCount ? `Filters, ${filterCount} on` : 'Filter'}
               accessibilityState={{ expanded: filterVisible }}
             >
-              <SlidersHorizontal size={18} color={filterVisible || filterCount ? colors.accent : colors.textMuted} />
+              <SlidersHorizontal size={icon.md} color={filterVisible || filterCount ? colors.accent : colors.textMuted} />
               {filterCount ? <Text style={styles.filterCount}>{filterCount}</Text> : null}
             </TouchableOpacity>
           ) : null}
@@ -477,12 +481,12 @@ export default function TasksScreen() {
         style={{ flex: 1, minHeight: 0 }}
       >
         {blocked ? (
-          <LoadState
+          <View style={styles.inset}><LoadState
             loading={isOnline && activeQuery.isPending && !activeQuery.isPaused}
             title={!isOnline ? 'No saved tasks to show offline' : activeQuery.isError ? "Couldn't load tasks" : 'Loading tasks…'}
             description={!isOnline ? 'Reconnect to load this list. You can still create your own tasks offline.' : activeQuery.isError ? 'Your tasks have not been changed.' : undefined}
             onRetry={isOnline && activeQuery.isError ? () => { void activeQuery.refetch(); } : undefined}
-          />
+          /></View>
         ) : null}
         {!blocked && <>
         {primaryTab === 'mine' && (secondaryTab === 'active' || secondaryTab === 'today') ? (
@@ -497,7 +501,7 @@ export default function TasksScreen() {
             header={<FocusBanner suggestion={suggestion} onOpen={(id) => router.push({ pathname: '/(app)/focus', params: { todoId: id } })} />}
             empty={filteredEmpty ?? (
               <EmptyState
-                icon={<PartyPopper size={32} color={colors.accentLight} strokeWidth={1.8} />}
+                Icon={PartyPopper}
                 title={secondaryTab === 'today' ? 'Nothing left for today' : 'All clear'}
                 description={doneToday > 0
                   ? `${doneToday} done today. That counts.`
@@ -512,9 +516,8 @@ export default function TasksScreen() {
         {primaryTab === 'friends' && (secondaryTab === 'active' || secondaryTab === 'today') ? (
           <>
             {!isOnline ? (
-              <View style={styles.offlineBanner}>
-                <WifiOff size={16} color={colors.warning} strokeWidth={2.2} />
-                <Text style={styles.offlineBannerText}>You're offline — friends' tasks can't be loaded.</Text>
+              <View style={styles.inset}>
+                <OfflineBanner message="You're offline, so friends' tasks can't be loaded." />
               </View>
             ) : null}
             <FriendsBoard
@@ -633,11 +636,11 @@ function FriendsBoard({
       }
       renderItem={({ item }) => (
         <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Avatar username={item.user.username ?? '?'} size={26} />
-            <Text style={[styles.sectionTitle, { flex: 1 }]}>{item.user.username ?? 'Unnamed friend'}</Text>
-            <Text style={styles.sectionCount}>{item.todos.length}</Text>
-          </View>
+          <SectionHeader
+            leading={<Avatar username={item.user.username ?? '?'} size={avatar.sm} />}
+            title={item.user.username ?? 'Unnamed friend'}
+            count={item.todos.length}
+          />
           {sortByAnchorDate(item.todos).map((todo) => (
             <TodoCard
               key={todo.id}
@@ -655,7 +658,7 @@ function FriendsBoard({
       ListEmptyComponent={
         !loading ? (
           <EmptyState
-            icon={<UsersIcon size={32} color={colors.accentLight} strokeWidth={1.8} />}
+            Icon={UsersIcon}
             title={todayOnly ? 'No tasks for today' : 'Nothing shared yet'}
             description={todayOnly
               ? 'No friends have tasks planned, due or late.'
@@ -737,11 +740,12 @@ function CalendarBoard({
       }
       renderItem={({ item: section }) => (
         <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, section.key === 'overdue' && { color: colors.error }]}>{section.title}</Text>
-            <Text style={styles.sectionSubtitle}>{section.subtitle}</Text>
-            <Animated.Text key={section.tasks.length + section.sessions.length} entering={countEnter} style={styles.sectionCount}>{section.tasks.length + section.sessions.length}</Animated.Text>
-          </View>
+          <SectionHeader
+            title={section.title}
+            subtitle={section.subtitle}
+            count={section.tasks.length + section.sessions.length}
+            color={section.key === 'overdue' ? colors.error : undefined}
+          />
           {section.tasks.map((item) => (
             <Animated.View layout={completionLayout} exiting={completionExit} key={`${item.owner?.id ?? 'mine'}-${item.todo.id}`}>
               {item.owner ? <Text style={styles.ownerBadge}>{item.owner.username ?? 'Friend'}</Text> : null}
@@ -781,7 +785,7 @@ function CalendarBoard({
       ListEmptyComponent={
         !loading && !hasContent ? (
           <Animated.View entering={completionEnter}>{empty ?? <EmptyState
-            icon={<CalendarDays size={32} color={colors.accentLight} strokeWidth={1.8} />}
+            Icon={CalendarDays}
             title="Calendar is empty"
             description="Tasks with do dates or deadlines will line up here by day."
           />}</Animated.View>
@@ -834,7 +838,7 @@ function DoneBoard({
         )}
         ListEmptyComponent={
           !loading ? (empty ?? <EmptyState
-              icon={<CheckCircle2 size={32} color={colors.accentLight} strokeWidth={1.8} />}
+              Icon={CheckCircle2}
               title="No done tasks yet"
               description={readOnly ? 'Completed public tasks from friends will collect here.' : 'Done tasks stay here so you can revisit or reopen them.'}
             />
@@ -886,27 +890,6 @@ function FilterBar({
         />
       ))}
     </ScrollView>
-  );
-}
-
-function EmptyState({
-  action,
-  icon,
-  title,
-  description,
-}: {
-  action?: React.ReactNode;
-  icon: React.ReactNode;
-  title: string;
-  description: string;
-}) {
-  return (
-    <View style={styles.emptyState}>
-      {icon}
-      <Text style={styles.emptyTitle}>{title}</Text>
-      <Text style={styles.emptyDescription}>{description}</Text>
-      {action ? <View style={{ marginTop: 16 }}>{action}</View> : null}
-    </View>
   );
 }
 
@@ -1017,8 +1000,8 @@ function getDayTitle(iso: string, timezone?: string): string {
 
   return new Intl.DateTimeFormat(undefined, {
     timeZone: timezone,
-    weekday: 'long',
-    month: 'long',
+    weekday: 'short',
+    month: 'short',
     day: 'numeric',
   }).format(new Date(iso));
 }
@@ -1036,76 +1019,57 @@ function getDaySubtitle(iso: string, timezone?: string): string {
 }
 
 const styles = StyleSheet.create({
-  header: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8, gap: 6 },
-  headerRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  header: { paddingHorizontal: space.lg, paddingTop: space.xs, paddingBottom: space.sm, gap: space.sm },
+  headerRow: { minHeight: control.md, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   headerText: { flex: 1, minWidth: 0 },
-  headerTitle: { color: colors.text, fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  statusText: { fontSize: 12, fontWeight: '700' },
+  headerTitle: { color: colors.text, fontSize: font.heading, fontWeight: '800' },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  statusText: { fontSize: font.caption, fontWeight: '700' },
   ownerSwitch: {
     flexDirection: 'row',
-    borderRadius: 10,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 2,
+    padding: space.xxs,
   },
-  ownerOption: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 11, borderRadius: 8 },
+  ownerOption: { minHeight: 38, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: radius.sm },
   ownerOptionActive: { backgroundColor: colors.surfaceAlt },
-  ownerLabel: { color: colors.textMuted, fontSize: 13, fontWeight: '800' },
+  ownerLabel: { color: colors.textMuted, fontSize: font.label, fontWeight: '800' },
   viewRow: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border },
   viewTab: {
     flex: 1,
-    minHeight: 44,
+    minHeight: control.sm,
     alignItems: 'center',
     justifyContent: 'center',
     borderBottomWidth: 2,
     borderBottomColor: 'transparent',
   },
   viewTabActive: { borderBottomColor: colors.accent },
-  viewLabel: { color: colors.textMuted, fontSize: 13, fontWeight: '800' },
-  filterToggle: { width: 48, minHeight: 44, flexDirection: 'row', gap: 4, alignItems: 'center', justifyContent: 'center' },
-  filterCount: { color: colors.accent, fontSize: 13, fontWeight: '800' },
-  filterRow: { alignItems: 'center', gap: 6, paddingVertical: 4 },
-  list: { paddingHorizontal: 16, paddingBottom: 72 },
-  section: { marginBottom: 10 },
-  sectionHeader: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
-  sectionTitle: { color: colors.text, fontSize: 16, fontWeight: '800', letterSpacing: -0.2 },
-  sectionSubtitle: { flex: 1, color: colors.textDim, fontSize: 12, fontWeight: '600' },
-  sectionCount: { color: colors.textDim, fontSize: 12, fontWeight: '700' },
-  ownerBadge: { color: colors.accentLight, fontSize: 12, fontWeight: '700', marginBottom: 4, marginLeft: 4 },
-  emptyState: { alignItems: 'center', paddingVertical: 32, paddingHorizontal: 24, gap: 6 },
-  emptyTitle: { color: colors.text, fontSize: 18, fontWeight: '800', marginTop: 4 },
-  emptyDescription: { color: colors.textMuted, fontSize: 14, textAlign: 'center', lineHeight: 20 },
+  viewLabel: { color: colors.textMuted, fontSize: font.label, fontWeight: '800' },
+  filterToggle: { width: 44, minHeight: control.sm, flexDirection: 'row', gap: space.xs, alignItems: 'center', justifyContent: 'center' },
+  filterCount: { color: colors.accent, fontSize: font.label, fontWeight: '800' },
+  filterRow: { alignItems: 'center', gap: space.sm, paddingVertical: space.xs },
+  list: { paddingHorizontal: space.lg, paddingBottom: control.md + space.xl },
+  inset: { paddingHorizontal: space.lg },
+  section: { marginBottom: space.sm },
+  ownerBadge: { color: colors.accentLight, fontSize: font.caption, fontWeight: '700', marginBottom: space.xs },
   notice: {
     position: 'absolute',
-    left: 16,
-    right: 16,
-    bottom: 10,
-    minHeight: 48,
+    left: space.lg,
+    right: space.lg,
+    bottom: space.sm,
+    minHeight: control.md,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: 14,
-    borderRadius: 12,
+    paddingLeft: space.md,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.accentMuted,
     backgroundColor: colors.surfaceAlt,
     zIndex: 3,
     elevation: 6,
   },
-  noticeText: { flex: 1, minWidth: 0, color: colors.text, fontSize: 14, fontWeight: '600' },
-  noticeAction: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16 },
-  noticeActionText: { color: colors.accent, fontSize: 14, fontWeight: '800' },
-  offlineBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginHorizontal: 16,
-    marginBottom: 8,
-    padding: 10,
-    borderRadius: 12,
-    backgroundColor: colors.warning + '18',
-    borderWidth: 1,
-    borderColor: colors.warning + '33',
-  },
-  offlineBannerText: { color: colors.warning, fontSize: 13, fontWeight: '700', flex: 1 },
+  noticeText: { flex: 1, minWidth: 0, color: colors.text, fontSize: font.body, fontWeight: '600' },
+  noticeAction: { minHeight: control.md, justifyContent: 'center', paddingHorizontal: space.lg },
+  noticeActionText: { color: colors.accent, fontSize: font.body, fontWeight: '800' },
 });

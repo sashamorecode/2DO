@@ -32,3 +32,6 @@ export const colors = {
   warning: '#F0C777',
   error: '#FF8791',
 } as const;
+
+// Tinted surfaces all share one strength, so a hue is the only thing that varies.
+export const tint = (color: string) => ({ backgroundColor: `${color}22`, borderColor: `${color}66` });

@@ -8,6 +8,7 @@ import { CreateTodoInput } from '../../../services/todos.api';
 import { useOfflineTodoOps } from '../../../services/todos.api.offline';
 import { useAuthStore } from '../../../store/authStore';
 import { useOfflineStore } from '../../../store/offlineStore';
+import { space } from '../../../constants/layout';
 
 export default function NewTodoScreen() {
   const router = useRouter();
@@ -43,5 +44,5 @@ export default function NewTodoScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { paddingHorizontal: 16, paddingTop: 4 },
+  screen: { paddingHorizontal: space.lg, paddingTop: space.xs },
 });

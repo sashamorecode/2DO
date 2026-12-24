@@ -18,11 +18,13 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { DateTimeField } from '../ui/DateTimeField';
 import { Check, ChevronDown, ChevronUp, Plus, X, Lock } from 'lucide-react-native';
-import { colors } from '../../constants/colors';
+import { colors, tint } from '../../constants/colors';
+import { control, font, icon, radius, space } from '../../constants/layout';
 import { disclosureEnter, disclosureExit, gentleEnter, gentleExit, gentleLayout, listLayout, rowEnter } from '../../constants/motion';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { completionExit } from '../completion/CompletionLayout';
 import { Priority, PRIORITIES, PRIORITY_ORDER } from '../../constants/priorities';
+import { CheckBox } from '../ui/CheckBox';
 import { Chip } from '../ui/Chip';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
@@ -382,7 +384,7 @@ export function TodoForm({
                   key={p}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: selected }}
-                  style={[styles.priorityBtn, selected && { borderColor: color, backgroundColor: color + '33' }]}
+                  style={[styles.priorityBtn, selected && { ...tint(color), borderColor: color }]}
                   onPress={() => onChange(p)}
                 >
                   <Text style={[styles.priorityLabel, { color }]}>{selected ? `✓ ${label}` : label}</Text>
@@ -436,12 +438,11 @@ export function TodoForm({
                   accessibilityRole="checkbox"
                   accessibilityLabel={step.name.trim() || 'Step'}
                   accessibilityState={{ checked: step.completed }}
+                  hitSlop={{ left: 12 }}
                   style={styles.stepToggle}
                   onPress={() => updateStep(step.key, { completed: !step.completed })}
                 >
-                  <View style={[styles.stepCheckbox, step.completed && styles.stepCheckboxCompleted]}>
-                    {step.completed ? <Check size={14} color={colors.onAccent} strokeWidth={2.6} /> : null}
-                  </View>
+                  <CheckBox checked={step.completed} />
                 </TouchableOpacity>
                 <TextInput
                   editable={!saving}
@@ -467,13 +468,13 @@ export function TodoForm({
                     { shouldDirty: true }
                   )}
                 >
-                  <X size={16} color={colors.textDim} strokeWidth={2.4} />
+                  <X size={icon.sm} color={colors.textDim} strokeWidth={2.2} />
                 </TouchableOpacity>
               </Animated.View>
             ))}
             <Animated.View layout={layout}>
               <TouchableOpacity disabled={saving} accessibilityRole="button" style={styles.addStepBtn} onPress={addStep}>
-                <Plus size={16} color={colors.accentLight} strokeWidth={2.4} />
+                <Plus size={icon.sm} color={colors.accentLight} strokeWidth={2.2} />
                 <Text style={styles.addStepText}>{steps.length ? 'Add step' : 'Break it into small steps'}</Text>
               </TouchableOpacity>
             </Animated.View>
@@ -488,7 +489,7 @@ export function TodoForm({
         style={styles.moreToggle}
       >
         <Text style={styles.moreText}>Notes, tags and privacy</Text>
-        {showMore ? <ChevronUp size={18} color={colors.textMuted} /> : <ChevronDown size={18} color={colors.textMuted} />}
+        {showMore ? <ChevronUp size={icon.md} color={colors.textMuted} /> : <ChevronDown size={icon.md} color={colors.textMuted} />}
       </TouchableOpacity>
 
       {showMore ? (
@@ -532,7 +533,7 @@ export function TodoForm({
                     );
                   })
                 ) : (
-                  <Text style={styles.emptyTagText}>No tags yet.</Text>
+                  <Text style={styles.hint}>No tags yet.</Text>
                 )}
 
                 <Chip disabled={saving} label={showTagCreator ? 'Cancel' : '+ New tag'} onPress={() => setShowTagCreator((v) => !v)} />
@@ -552,7 +553,7 @@ export function TodoForm({
                   onChangeText={setNewTagName}
                   placeholder="e.g. School, Work, Health"
                 />
-                <Text style={styles.smallLabel}>Color</Text>
+                <Text style={styles.label}>Color</Text>
                 <View style={styles.colorRow}>
                   {TAG_COLOR_OPTIONS.map((color, index) => {
                     const active = color === newTagColor;
@@ -567,7 +568,7 @@ export function TodoForm({
                         style={styles.colorTarget}
                       >
                         <View style={[styles.colorSwatch, { backgroundColor: color, borderColor: active ? colors.text : colors.border }]}>
-                          {active ? <Check size={16} color={colors.onAccent} /> : null}
+                          {active ? <Check size={icon.sm} color={colors.onAccent} /> : null}
                         </View>
                       </TouchableOpacity>
                     );
@@ -589,10 +590,10 @@ export function TodoForm({
             name="isPrivate"
             render={({ field: { onChange, value } }) => (
               <View style={styles.privateRow}>
-                <Lock size={20} color={value ? colors.accentLight : colors.textDim} strokeWidth={2.2} />
+                <Lock size={icon.md} color={value ? colors.accentLight : colors.textDim} strokeWidth={2.2} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.privateLabel}>Private</Text>
-                  <Text style={styles.privateDesc}>
+                  <Text style={styles.hint}>
                     Hide from friends. They won't see this task or be notified about it.
                   </Text>
                 </View>
@@ -625,88 +626,72 @@ export function TodoForm({
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  priorityRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
+  priorityRow: { flexDirection: 'row', gap: space.sm, marginBottom: space.md },
   priorityBtn: {
-    minHeight: 44,
+    minHeight: control.sm,
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 4,
+    borderRadius: radius.md,
+    paddingHorizontal: space.xs,
   },
-  tagsPanel: { marginBottom: 14, gap: 10 },
-  stepsSection: { marginTop: 4, marginBottom: 6 },
-  stepsList: { gap: 4 },
+  tagsPanel: { marginBottom: space.md, gap: space.sm },
+  stepsSection: { marginTop: space.xs, marginBottom: space.sm },
+  stepsList: { gap: space.xs },
   stepInput: {
     flex: 1,
     minWidth: 0,
-    minHeight: 44,
+    minHeight: control.sm,
     backgroundColor: colors.surface,
     color: colors.text,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    fontSize: 16,
+    borderRadius: radius.md,
+    paddingHorizontal: space.md,
+    fontSize: font.title,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  addStepBtn: { minHeight: 44, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 12 },
-  addStepText: { color: colors.accentLight, fontWeight: '700', fontSize: 14 },
+  addStepBtn: { minHeight: control.sm, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingRight: space.md },
+  addStepText: { color: colors.accentLight, fontWeight: '700', fontSize: font.body },
   moreToggle: {
-    minHeight: 44,
+    minHeight: control.sm,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderTopWidth: 1,
     borderTopColor: colors.border,
-    marginBottom: 8,
+    marginBottom: space.sm,
   },
-  moreText: { color: colors.textMuted, fontSize: 14, fontWeight: '600' },
-  privateRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10, gap: 12 },
-  submitBtn: { marginTop: 4, marginBottom: 16 },
-  label: { color: colors.textMuted, fontSize: 13, fontWeight: '600', marginBottom: 8 },
-  priorityLabel: { fontWeight: '700', fontSize: 14, textAlign: 'center' },
-  tagsWrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  emptyTagText: {
-    color: colors.textDim,
-    fontSize: 12,
-    fontStyle: 'italic',
-  },
+  moreText: { color: colors.textMuted, fontSize: font.body, fontWeight: '600' },
+  privateRow: { flexDirection: 'row', alignItems: 'center', marginBottom: space.sm, gap: space.md },
+  submitBtn: { marginTop: space.xs, marginBottom: space.lg },
+  label: { color: colors.textMuted, fontSize: font.label, fontWeight: '600', marginBottom: space.sm },
+  priorityLabel: { fontWeight: '700', fontSize: font.body, textAlign: 'center' },
+  tagsWrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
   tagCreatorCard: {
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 12,
-    padding: 10,
-    backgroundColor: colors.bg + '66',
+    borderRadius: radius.md,
+    padding: space.md,
+    backgroundColor: colors.bg,
   },
-  smallLabel: { color: colors.textMuted, fontSize: 12, fontWeight: '700', marginBottom: 8 },
-  colorRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12 },
+  colorRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.md },
   colorTarget: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   colorSwatch: {
     alignItems: 'center',
     justifyContent: 'center',
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 1.5,
+    width: 24,
+    height: 24,
+    borderRadius: radius.pill,
+    borderWidth: 2,
   },
-  addTagBtn: { marginTop: 2 },
+  addTagBtn: { marginTop: space.xxs },
   stepRow: { flexDirection: 'row', alignItems: 'center' },
-  stepToggle: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  stepCheckbox: {
-    width: 20,
-    height: 20,
-    borderRadius: 5,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepCheckboxCompleted: { backgroundColor: colors.accent, borderColor: colors.accent },
+  // The box lines up with the labels above; hitSlop restores the target.
+  stepToggle: { width: 32, minHeight: control.sm, justifyContent: 'center' },
   stepInputCompleted: { textDecorationLine: 'line-through', color: colors.textDim },
-  stepDelete: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  privateLabel: { color: colors.text, fontSize: 15, fontWeight: '700', marginBottom: 2 },
-  privateDesc: { color: colors.textMuted, fontSize: 12 },
+  stepDelete: { minWidth: 44, minHeight: control.sm, alignItems: 'center', justifyContent: 'center' },
+  privateLabel: { color: colors.text, fontSize: font.body, fontWeight: '700', marginBottom: space.xxs },
+  hint: { color: colors.textMuted, fontSize: font.caption },
 });

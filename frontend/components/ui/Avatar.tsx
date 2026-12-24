@@ -1,26 +1,26 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { colors } from '../../constants/colors';
+import { colors, tint } from '../../constants/colors';
+import { avatar, radius } from '../../constants/layout';
 
 interface Props {
   username: string;
   size?: number;
-  textColor?: string;
 }
 
 export function getInitials(username: string): string {
   return username.slice(0, 2).toUpperCase();
 }
 
-export function Avatar({ username, size = 40, textColor = colors.accent }: Props) {
+export function Avatar({ username, size = avatar.md}: Props) {
   return (
     <View
       style={[
         styles.avatar,
-        { width: size, height: size, borderRadius: size / 2 },
+        { width: size, height: size, borderRadius: radius.pill },
       ]}
     >
-      <Text style={[styles.text, { color: textColor, fontSize: Math.round(size * 0.35) }]}>
+      <Text style={[styles.text, { fontSize: Math.round(size * 0.35) }]}>
         {getInitials(username)}
       </Text>
     </View>
@@ -29,11 +29,10 @@ export function Avatar({ username, size = 40, textColor = colors.accent }: Props
 
 const styles = StyleSheet.create({
   avatar: {
-    backgroundColor: colors.accent + '33',
     borderWidth: 1,
-    borderColor: colors.accent,
+    ...tint(colors.accent),
     alignItems: 'center',
     justifyContent: 'center',
   },
-  text: { fontWeight: '700' },
+  text: { color: colors.accent, fontWeight: '700' },
 });

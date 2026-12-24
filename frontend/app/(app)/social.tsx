@@ -3,10 +3,12 @@ import React, { useRef, useState } from 'react';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 import { disclosureExit, gentleEnter, gentleExit, gentleLayout, listLayout, rowEnter } from '../../constants/motion';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { View, Text, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { WifiOff } from 'lucide-react-native';
-import { colors } from '../../constants/colors';
+import { Users } from 'lucide-react-native';
+import { AnimatedSection } from '../../components/ui/AnimatedSection';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { OfflineBanner } from '../../components/ui/OfflineBanner';
 import { LoadState } from '../../components/ui/LoadState';
 import { Screen } from '../../components/ui/Screen';
 import { KeyboardAwareScrollView } from '../../components/ui/KeyboardAwareScrollView';
@@ -15,6 +17,7 @@ import { FriendRequestCard } from '../../components/friends/FriendRequestCard';
 import { FriendSearch } from '../../components/friends/FriendSearch';
 import { friendsApi, FriendItem, FriendRequest } from '../../services/friends.api';
 import { useOfflineStore } from '../../store/offlineStore';
+import { space } from '../../constants/layout';
 
 export default function SocialScreen() {
   const reduced = useReducedMotion();
@@ -75,12 +78,7 @@ export default function SocialScreen() {
       <LayoutAnimationConfig skipEntering skipExiting>
         <KeyboardAwareScrollView contentContainerStyle={styles.list}>
           {!isOnline ? (
-            <View style={styles.offlineBanner}>
-              <WifiOff size={16} color={colors.warning} strokeWidth={2.2} />
-              <Text style={styles.offlineBannerText}>
-                You're offline — friend management is unavailable.
-              </Text>
-            </View>
+            <OfflineBanner message="You're offline — friend management is unavailable." />
           ) : null}
 
           <FriendSearch disabled={!isOnline} onSendRequest={(id) => sendRequestMutation.mutateAsync(id)} />
@@ -90,7 +88,7 @@ export default function SocialScreen() {
           ) : incomingQuery.isLoading ? <LoadState title="Loading friend requests…" loading /> : null}
 
           {incoming.length > 0 ? (
-            <Section title={`Friend Requests (${incoming.length})`}>
+            <AnimatedSection title="Friend Requests" count={incoming.length}>
               {incoming.map((request) => (
                 <Animated.View
                   key={request.id}
@@ -106,10 +104,10 @@ export default function SocialScreen() {
                   />
                 </Animated.View>
               ))}
-            </Section>
+            </AnimatedSection>
           ) : null}
 
-          <Section title={friendsQuery.data ? `Friends (${friends.length})` : 'Friends'}>
+          <AnimatedSection title="Friends" count={friendsQuery.data?.length}>
             {friendsQuery.isError ? <LoadState title="Couldn't refresh friends" description={friendsQuery.data ? "Showing your saved friends." : undefined} onRetry={isOnline ? () => { void friendsQuery.refetch(); } : undefined} /> : null}
             {friends.length > 0 ? (
               friends.map((friend) => (
@@ -129,27 +127,12 @@ export default function SocialScreen() {
             ) : friendsQuery.isLoading ? (
               <LoadState title="Loading friends…" loading />
             ) : !friendsQuery.isError ? (
-              <Text style={styles.emptyText}>{!isOnline && !friendsQuery.data ? 'Connect to load your friends.' : 'No friends yet — search above to add some.'}</Text>
+              <EmptyState Icon={Users} title="No friends to show" description={!isOnline && !friendsQuery.data ? 'Connect to load your friends.' : 'Search above to add some.'} />
             ) : null}
-          </Section>
+          </AnimatedSection>
         </KeyboardAwareScrollView>
       </LayoutAnimationConfig>
     </Screen>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  const reduced = useReducedMotion();
-  return (
-    <Animated.View
-      collapsable={false}
-      layout={reduced ? gentleLayout : listLayout}
-      exiting={reduced ? gentleExit : disclosureExit}
-      style={styles.section}
-    >
-      <Text style={styles.sectionHeader}>{title}</Text>
-      {children}
-    </Animated.View>
   );
 }
 
@@ -179,33 +162,5 @@ function FriendRow({ item, onRemove, disabled, loading }: { item: FriendItem; on
 }
 
 const styles = StyleSheet.create({
-  list: { paddingHorizontal: 16, paddingBottom: 40, paddingTop: 0 },
-  section: { marginBottom: 8 },
-  sectionHeader: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginTop: 12,
-    marginBottom: 8,
-  },
-  emptyText: { color: colors.textMuted, fontSize: 14, fontStyle: 'italic' },
-  offlineBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 12,
-    borderRadius: 14,
-    backgroundColor: colors.warning + '18',
-    borderWidth: 1,
-    borderColor: colors.warning + '33',
-    marginBottom: 12,
-  },
-  offlineBannerText: {
-    color: colors.warning,
-    fontSize: 13,
-    fontWeight: '700',
-    flex: 1,
-  },
+  list: { paddingHorizontal: space.lg, paddingTop: space.xs, paddingBottom: space.xxl },
 });

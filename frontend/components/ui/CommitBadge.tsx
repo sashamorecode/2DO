@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { colors } from '../../constants/colors';
+import { font, space } from '../../constants/layout';
 import { COMMIT_HASH } from '../../constants/build';
 
 export function CommitBadge() {
@@ -13,11 +14,10 @@ export function CommitBadge() {
 
 const styles = StyleSheet.create({
   text: {
-    fontSize: 9,
+    fontSize: font.badge,
     fontWeight: '600',
-    letterSpacing: 0.4,
     color: colors.textDim,
     fontVariant: ['tabular-nums'],
-    marginRight: 12,
+    marginRight: space.lg,
   },
 });

@@ -1,6 +1,7 @@
 import React from 'react';
 import { TextInput, Text, View, StyleSheet, TextInputProps } from 'react-native';
 import { colors } from '../../constants/colors';
+import { control, font, radius, space } from '../../constants/layout';
 
 interface Props extends TextInputProps {
   label?: string;
@@ -25,25 +26,24 @@ export const Input = React.forwardRef<TextInput, Props>(function Input({ label, 
 });
 
 const styles = StyleSheet.create({
-  wrapper: { marginBottom: 12 },
+  wrapper: { marginBottom: space.md },
   label: {
     color: colors.textMuted,
-    fontSize: 12,
-    marginBottom: 6,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+    fontSize: font.label,
+    marginBottom: space.sm,
+    fontWeight: '600',
   },
   input: {
     backgroundColor: colors.surface,
     color: colors.text,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 16,
-    borderWidth: 1.5,
+    borderRadius: radius.md,
+    minHeight: control.md,
+    paddingHorizontal: space.md,
+    paddingVertical: space.md,
+    fontSize: font.title,
+    borderWidth: 1,
     borderColor: colors.border,
   },
   inputError: { borderColor: colors.error },
-  error: { color: colors.error, fontSize: 12, marginTop: 4, fontWeight: '600' },
+  error: { color: colors.error, fontSize: font.caption, marginTop: space.xs, fontWeight: '600' },
 });

@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { AppDialog, useDialogStore } from '../../services/appDialog';
 import { colors } from '../../constants/colors';
+import { font } from '../../constants/layout';
 import { ThemedDialog } from './ThemedDialog';
 import { DateTimeDialog } from './DateTimeDialog';
 
@@ -32,7 +33,7 @@ export function AppDialogHost() {
         value={request.dateTime.value}
         onClose={() => AppDialog.respond(request.id)}
         onSave={(value) => AppDialog.respond(request.id, { text: 'Save', onPress: () => request.dateTime!.onSave(value) })}
-      /> : request.message ? <Text style={{ color: colors.textMuted, fontSize: 16, lineHeight: 24 }}>{request.message}</Text> : null}
+      /> : request.message ? <Text style={{ color: colors.textMuted, fontSize: font.title, lineHeight: 24 }}>{request.message}</Text> : null}
     </ThemedDialog>
   );
 }

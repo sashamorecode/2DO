@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { colors } from '../../constants/colors';
+import { font, space } from '../../constants/layout';
 import { friendsApi } from '../../services/friends.api';
+import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 
 interface Props {
@@ -74,18 +76,16 @@ export function FriendSearch({ onSendRequest, disabled }: Props) {
         return (
           <View key={u.id} style={styles.result}>
             <Text style={styles.username}>{u.username}</Text>
-            <TouchableOpacity
-              accessibilityRole="button"
+            <Button
+              size="sm"
+              variant={isSent ? 'secondary' : 'primary'}
+              title={isSent ? 'Sent' : '+ Add'}
               accessibilityLabel={isSent ? `Request sent to ${u.username}` : `Add ${u.username}`}
-              accessibilityState={{ disabled: !!disabled || busy || isSent, busy }}
-              style={[styles.addBtn, isSent && styles.sentBtn]}
               onPress={() => { void handleSend(u.id); }}
-              disabled={disabled || busy || isSent}
-            >
-              {busy ? <ActivityIndicator color={colors.onAccent} /> : (
-                <Text style={[styles.addText, isSent && { color: colors.textMuted }]}>{isSent ? 'Sent' : '+ Add'}</Text>
-              )}
-            </TouchableOpacity>
+              loading={busy}
+              disabled={disabled || isSent}
+              style={styles.add}
+            />
           </View>
         );
       })}
@@ -94,10 +94,8 @@ export function FriendSearch({ onSendRequest, disabled }: Props) {
 }
 
 const styles = StyleSheet.create({
-  result: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, gap: 12, borderBottomWidth: 1, borderBottomColor: colors.border },
-  username: { flex: 1, color: colors.text, fontSize: 15 },
-  hint: { color: colors.textMuted, fontSize: 14 },
-  addBtn: { minHeight: 44, minWidth: 64, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 8 },
-  sentBtn: { backgroundColor: colors.surfaceAlt },
-  addText: { color: colors.onAccent, fontWeight: '700', fontSize: 13 },
+  result: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.sm, gap: space.md, borderBottomWidth: 1, borderBottomColor: colors.border },
+  username: { flex: 1, color: colors.text, fontSize: font.title, fontWeight: '600' },
+  add: { minWidth: 72 },
+  hint: { color: colors.textMuted, fontSize: font.body },
 });

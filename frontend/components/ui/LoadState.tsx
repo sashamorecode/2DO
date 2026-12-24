@@ -1,6 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../../constants/colors';
+import { font, radius, space } from '../../constants/layout';
 import { Button } from './Button';
 
 export function LoadState({ title, description, loading, onRetry }: {
@@ -20,7 +21,7 @@ export function LoadState({ title, description, loading, onRetry }: {
 }
 
 const styles = StyleSheet.create({
-  panel: { margin: 16, padding: 20, gap: 12, borderRadius: 14, backgroundColor: colors.surface },
-  title: { color: colors.text, fontSize: 16, fontWeight: '700' },
-  description: { color: colors.textMuted, fontSize: 14, lineHeight: 21 },
+  panel: { marginBottom: space.sm, padding: space.lg, gap: space.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  title: { color: colors.text, fontSize: font.title, fontWeight: '700' },
+  description: { color: colors.textMuted, fontSize: font.body, lineHeight: 20 },
 });

@@ -1,7 +1,8 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { Play, Timer } from 'lucide-react-native';
-import { colors } from '../../constants/colors';
+import { colors, tint } from '../../constants/colors';
+import { control, font, icon, radius, space } from '../../constants/layout';
 import { useRemaining } from '../../hooks/useRemaining';
 import { formatCountdown } from '../../services/focus';
 import type { Todo } from '../../services/todos.api';
@@ -23,7 +24,7 @@ export function FocusBanner({ suggestion, onOpen }: { suggestion?: Todo; onOpen:
       style={[styles.banner, session && styles.running]}
       activeOpacity={0.85}
     >
-      <Icon size={16} color={colors.accent} strokeWidth={2.6} />
+      <Icon size={icon.sm} color={colors.accent} strokeWidth={2.2} />
       <Text style={styles.lead}>{lead}</Text>
       <Text style={styles.title} numberOfLines={1}>{target.title}</Text>
     </TouchableOpacity>
@@ -32,18 +33,17 @@ export function FocusBanner({ suggestion, onOpen }: { suggestion?: Todo; onOpen:
 
 const styles = StyleSheet.create({
   banner: {
-    minHeight: 44,
+    minHeight: control.md,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    marginBottom: 6,
-    borderRadius: 12,
+    gap: space.sm,
+    paddingHorizontal: space.md,
+    marginBottom: space.md,
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: `${colors.accent}55`,
-    backgroundColor: `${colors.accent}1A`,
+    ...tint(colors.accent),
   },
   running: { borderColor: colors.accent },
-  lead: { color: colors.accent, fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  title: { flex: 1, minWidth: 0, color: colors.text, fontSize: 14, fontWeight: '600' },
+  lead: { color: colors.accent, fontSize: font.body, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  title: { flex: 1, minWidth: 0, color: colors.text, fontSize: font.body, fontWeight: '600' },
 });

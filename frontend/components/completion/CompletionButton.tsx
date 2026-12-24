@@ -9,6 +9,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { colors } from '../../constants/colors';
+import { radius } from '../../constants/layout';
 
 interface Props {
   onComplete: () => void;
@@ -42,7 +43,7 @@ export function CompletionButton({ onComplete, disabled, size = 24, accessibilit
       <Animated.View
         style={[
           styles.circle,
-          { width: size, height: size, borderRadius: 7, borderColor: color },
+          { width: size, height: size, borderRadius: radius.xs, borderColor: color },
           animatedStyle,
         ]}
       >

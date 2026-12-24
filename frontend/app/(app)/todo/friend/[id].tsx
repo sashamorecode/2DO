@@ -5,20 +5,20 @@ import {
   StyleSheet,
   ScrollView,
   ActivityIndicator,
-  TouchableOpacity,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import {
   CalendarDays,
-  Check,
   CheckCircle2,
-  Circle,
   Clock,
   Eye,
 } from 'lucide-react-native';
-import { colors } from '../../../../constants/colors';
+import { colors, tint } from '../../../../constants/colors';
+import { avatar, font, icon, radius, space } from '../../../../constants/layout';
+import { CheckBox } from '../../../../components/ui/CheckBox';
+import { LoadState } from '../../../../components/ui/LoadState';
 import { Screen } from '../../../../components/ui/Screen';
 import { Avatar } from '../../../../components/ui/Avatar';
 import { PriorityBadge } from '../../../../components/todo/PriorityBadge';
@@ -51,24 +51,13 @@ export default function FriendTodoScreen() {
   if (isError || !data) {
     const offline = isAxiosError(error) && !error.response;
     return (
-      <Screen style={styles.centered}>
-        <Text style={styles.errorTitle}>
-          {offline ? "Couldn't load task" : 'Task unavailable'}
-        </Text>
-        <Text style={styles.errorText}>
-          {offline
-            ? 'Check your connection and try again.'
-            : 'It may have been made private or removed.'}
-        </Text>
-        <TouchableOpacity
-          onPress={() => refetch()}
-          style={styles.retryBtn}
-          disabled={isRefetching}
-        >
-          <Text style={styles.retryText}>
-            {isRefetching ? 'Retrying…' : 'Try again'}
-          </Text>
-        </TouchableOpacity>
+      <Screen style={styles.content}>
+        <LoadState
+          loading={isRefetching}
+          title={offline ? "Couldn't load task" : 'Task unavailable'}
+          description={offline ? 'Check your connection and try again.' : 'It may have been made private or removed.'}
+          onRetry={isRefetching ? undefined : () => { void refetch(); }}
+        />
       </Screen>
     );
   }
@@ -97,13 +86,13 @@ export default function FriendTodoScreen() {
     <Screen>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.ownerRow}>
-          <Avatar username={ownerName} size={44} textColor={colors.accentLight} />
+          <Avatar username={ownerName} size={avatar.md} />
           <View style={styles.ownerTextBlock}>
             <Text style={styles.ownerLabel}>Shared by</Text>
             <Text style={styles.ownerName}>{ownerName}</Text>
           </View>
           <View style={styles.readOnlyBadge}>
-            <Eye size={12} color={colors.accentLight} strokeWidth={2.4} />
+            <Eye size={icon.xs} color={colors.accentLight} strokeWidth={2.5} />
             <Text style={styles.readOnlyText}>Read-only</Text>
           </View>
         </View>
@@ -115,7 +104,7 @@ export default function FriendTodoScreen() {
             <PriorityBadge priority={todo.priority} />
             {todo.status === 'completed' ? (
               <View style={styles.doneBadge}>
-                <CheckCircle2 size={12} color={colors.success} strokeWidth={2.6} />
+                <CheckCircle2 size={icon.xs} color={colors.success} strokeWidth={2.5} />
                 <Text style={styles.doneText}>Completed</Text>
               </View>
             ) : null}
@@ -138,13 +127,13 @@ export default function FriendTodoScreen() {
 
         <View style={styles.card}>
           <InfoRow
-            icon={<Clock size={16} color={colors.textMuted} strokeWidth={2.2} />}
+            icon={<Clock size={icon.sm} color={colors.textMuted} strokeWidth={2.2} />}
             label="Due date"
             value={dueText}
             fallback="No due date"
           />
           <InfoRow
-            icon={<CalendarDays size={16} color={colors.textMuted} strokeWidth={2.2} />}
+            icon={<CalendarDays size={icon.sm} color={colors.textMuted} strokeWidth={2.2} />}
             label="Do date"
             value={doText}
             fallback="No do date"
@@ -154,11 +143,7 @@ export default function FriendTodoScreen() {
               <Text style={styles.infoLabel}>Steps</Text>
               {steps.map((step) => (
                 <View key={step.id} style={styles.stepRow}>
-                  {step.completed ? (
-                    <Check size={16} color={colors.success} strokeWidth={2.4} />
-                  ) : (
-                    <Circle size={16} color={colors.textMuted} strokeWidth={2.2} />
-                  )}
+                  <CheckBox checked={step.completed} />
                   <Text style={[styles.stepName, step.completed && styles.stepNameCompleted]}>
                     {step.name}
                   </Text>
@@ -168,7 +153,7 @@ export default function FriendTodoScreen() {
           ) : null}
           {completedText ? (
             <InfoRow
-              icon={<CheckCircle2 size={16} color={colors.success} strokeWidth={2.2} />}
+              icon={<CheckCircle2 size={icon.sm} color={colors.success} strokeWidth={2.2} />}
               label="Completed"
               value={completedText}
             />
@@ -207,16 +192,14 @@ const styles = StyleSheet.create({
   centered: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 32,
-    gap: 10,
   },
-  content: { padding: 16, paddingBottom: 40, gap: 12 },
+  content: { paddingHorizontal: space.lg, paddingTop: space.xs, paddingBottom: space.xxl, gap: space.md },
   ownerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    borderRadius: 18,
+    gap: space.md,
+    padding: space.md,
+    borderRadius: radius.md,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
@@ -224,72 +207,65 @@ const styles = StyleSheet.create({
   ownerTextBlock: { flex: 1 },
   ownerLabel: {
     color: colors.textDim,
-    fontSize: 11,
+    fontSize: font.badge,
     fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
   },
-  ownerName: { color: colors.text, fontSize: 17, fontWeight: '800' },
+  ownerName: { color: colors.text, fontSize: font.heading, fontWeight: '800' },
   readOnlyBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-    backgroundColor: colors.accent + '22',
+    gap: space.xs,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xxs,
+    borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.accent + '44',
+    ...tint(colors.accent),
   },
   readOnlyText: {
     color: colors.accentLight,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.4,
+    fontSize: font.badge,
+    fontWeight: '700',
   },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: 22,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 16,
-    gap: 12,
+    padding: space.md,
+    gap: space.md,
   },
   title: {
     color: colors.text,
-    fontSize: 24,
-    fontWeight: '900',
-    letterSpacing: -0.6,
+    fontSize: font.display,
+    fontWeight: '800',
   },
-  badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  badgeRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
   doneBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
+    gap: space.xs,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xxs,
+    borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.success,
-    backgroundColor: colors.success + '22',
+    ...tint(colors.success),
   },
-  doneText: { color: colors.success, fontWeight: '800', fontSize: 12 },
+  doneText: { color: colors.success, fontWeight: '700', fontSize: font.badge },
   description: {
     color: colors.text,
-    fontSize: 15,
+    fontSize: font.title,
     lineHeight: 22,
   },
   placeholder: {
     color: colors.textDim,
-    fontSize: 14,
-    fontStyle: 'italic',
+    fontSize: font.body,
   },
-  tagsRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
-  infoRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  tagsRow: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
+  infoRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   infoIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: avatar.md,
+    height: avatar.md,
+    borderRadius: radius.pill,
     backgroundColor: colors.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
@@ -297,37 +273,13 @@ const styles = StyleSheet.create({
   infoTextBlock: { flex: 1 },
   infoLabel: {
     color: colors.textDim,
-    fontSize: 11,
+    fontSize: font.badge,
     fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
   },
-  infoValue: { color: colors.text, fontSize: 15, fontWeight: '600' },
-  infoValueMuted: { color: colors.textMuted, fontSize: 15, fontStyle: 'italic' },
-  stepsSection: { gap: 10 },
-  stepRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  stepName: { flex: 1, color: colors.text, fontSize: 15 },
+  infoValue: { color: colors.text, fontSize: font.title, fontWeight: '600' },
+  infoValueMuted: { color: colors.textMuted, fontSize: font.title },
+  stepsSection: { gap: space.sm },
+  stepRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  stepName: { flex: 1, color: colors.text, fontSize: font.title },
   stepNameCompleted: { textDecorationLine: 'line-through', color: colors.textDim },
-  errorTitle: {
-    color: colors.text,
-    fontSize: 20,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-  errorText: {
-    color: colors.textMuted,
-    fontSize: 14,
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-  retryBtn: {
-    marginTop: 8,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: 999,
-    backgroundColor: colors.accent,
-    borderWidth: 1,
-    borderColor: colors.accentDark,
-  },
-  retryText: { color: colors.onAccent, fontWeight: '800', fontSize: 14 },
 });

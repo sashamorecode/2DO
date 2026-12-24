@@ -3,10 +3,14 @@ import React, { useMemo } from 'react';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 import { disclosureExit, gentleEnter, gentleExit, gentleLayout, listLayout, rowEnter } from '../../constants/motion';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { View, Text, StyleSheet, ScrollView, RefreshControl } from 'react-native';
+import { StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { WifiOff } from 'lucide-react-native';
+import { Inbox } from 'lucide-react-native';
 import { colors } from '../../constants/colors';
+import { space } from '../../constants/layout';
+import { AnimatedSection } from '../../components/ui/AnimatedSection';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { OfflineBanner } from '../../components/ui/OfflineBanner';
 import { LoadState } from '../../components/ui/LoadState';
 import { Screen } from '../../components/ui/Screen';
 import { FriendRequestCard } from '../../components/friends/FriendRequestCard';
@@ -109,12 +113,7 @@ export default function InboxScreen() {
           }
         >
           {!isOnline ? (
-            <View style={styles.offlineBanner}>
-              <WifiOff size={16} color={colors.warning} strokeWidth={2.2} />
-              <Text style={styles.offlineBannerText}>
-                You're offline — inbox is unavailable.
-              </Text>
-            </View>
+            <OfflineBanner message="You're offline — inbox is unavailable." />
           ) : null}
 
           {failed && isOnline ? (
@@ -128,16 +127,11 @@ export default function InboxScreen() {
           ) : null}
 
           {!hasContent && !isLoading && !failed && isOnline && (
-            <View style={styles.emptyContainer}>
-              <Text style={styles.emptyTitle}>All clear!</Text>
-              <Text style={styles.emptySub}>
-                No pending friend requests or body double invitations.
-              </Text>
-            </View>
+            <EmptyState Icon={Inbox} title="All clear" description="No pending friend requests or body double invitations." />
           )}
 
           {invitations.length > 0 && (
-            <Section title={`Body Double Invitations (${invitations.length})`}>
+            <AnimatedSection title="Body Double Invitations" count={invitations.length}>
               {invitations.map(({ session, invitation }) => (
                 <Animated.View
                   key={invitation.id}
@@ -178,11 +172,11 @@ export default function InboxScreen() {
                   />
                 </Animated.View>
               ))}
-            </Section>
+            </AnimatedSection>
           )}
 
           {incoming.length > 0 && (
-            <Section title={`Friend Requests (${incoming.length})`}>
+            <AnimatedSection title="Friend Requests" count={incoming.length}>
               {incoming.map((request) => (
                 <Animated.View
                   key={request.id}
@@ -198,26 +192,11 @@ export default function InboxScreen() {
                   />
                 </Animated.View>
               ))}
-            </Section>
+            </AnimatedSection>
           )}
         </ScrollView>
       </LayoutAnimationConfig>
     </Screen>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  const reduced = useReducedMotion();
-  return (
-    <Animated.View
-      collapsable={false}
-      layout={reduced ? gentleLayout : listLayout}
-      exiting={reduced ? gentleExit : disclosureExit}
-      style={styles.section}
-    >
-      <Text style={styles.sectionHeader}>{title}</Text>
-      {children}
-    </Animated.View>
   );
 }
 
@@ -243,48 +222,5 @@ function IncomingRequestRow({
 }
 
 const styles = StyleSheet.create({
-  list: { paddingHorizontal: 16, paddingBottom: 40, paddingTop: 0 },
-  section: { marginBottom: 8 },
-  sectionHeader: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginTop: 12,
-    marginBottom: 8,
-  },
-  emptyContainer: {
-    alignItems: 'center',
-    paddingTop: 60,
-  },
-  emptyTitle: {
-    color: colors.text,
-    fontSize: 18,
-    fontWeight: '800',
-    marginBottom: 6,
-  },
-  emptySub: {
-    color: colors.textMuted,
-    fontSize: 14,
-    textAlign: 'center',
-    paddingHorizontal: 40,
-  },
-  offlineBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 12,
-    borderRadius: 14,
-    backgroundColor: colors.warning + '18',
-    borderWidth: 1,
-    borderColor: colors.warning + '33',
-    marginBottom: 12,
-  },
-  offlineBannerText: {
-    color: colors.warning,
-    fontSize: 13,
-    fontWeight: '700',
-    flex: 1,
-  },
+  list: { paddingHorizontal: space.lg, paddingTop: space.xs, paddingBottom: space.xxl },
 });

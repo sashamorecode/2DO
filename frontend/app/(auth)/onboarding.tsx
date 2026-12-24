@@ -1,10 +1,11 @@
 import { AppDialog } from '../../services/appDialog';
 import React from 'react';
-import { View, Text, StyleSheet, } from 'react-native';
+import { Text, StyleSheet, } from 'react-native';
 import { useForm, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { colors } from '../../constants/colors';
+import { font, space } from '../../constants/layout';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { KeyboardAwareScrollView } from '../../components/ui/KeyboardAwareScrollView';
@@ -56,13 +57,13 @@ export default function OnboardingScreen() {
             />
           )}
         />
-        <Button title="Continue" onPress={handleSubmit(onSubmit)} loading={isSubmitting} style={{ marginTop: 8 }} />
+        <Button title="Continue" onPress={handleSubmit(onSubmit)} loading={isSubmitting} style={{ marginTop: space.sm }} />
     </KeyboardAwareScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { paddingHorizontal: 24, paddingTop: 96, paddingBottom: 32, flexGrow: 1 },
-  title: { fontSize: 28, fontWeight: '800', color: colors.text, marginBottom: 8 },
-  subtitle: { color: colors.textMuted, fontSize: 15, marginBottom: 32 },
+  container: { paddingHorizontal: space.xl, paddingTop: space.xxl * 3, paddingBottom: space.xxl, flexGrow: 1 },
+  title: { fontSize: font.display, fontWeight: '800', color: colors.text, marginBottom: space.sm },
+  subtitle: { color: colors.textMuted, fontSize: font.body, marginBottom: space.xxl },
 });

@@ -7,10 +7,12 @@ import { CheckCircle2, Plus, Users } from 'lucide-react-native';
 import { celebrate } from '../../components/completion/Celebration';
 import { DateLabels } from '../../components/todo/DateLabels';
 import { Button } from '../../components/ui/Button';
+import { CheckBox } from '../../components/ui/CheckBox';
 import { KeyboardAwareScrollView } from '../../components/ui/KeyboardAwareScrollView';
 import { LoadState } from '../../components/ui/LoadState';
 import { Screen } from '../../components/ui/Screen';
-import { colors } from '../../constants/colors';
+import { colors, tint } from '../../constants/colors';
+import { control, font, icon, radius, space } from '../../constants/layout';
 import { useRemaining } from '../../hooks/useRemaining';
 import { useTodayKey } from '../../hooks/useTodayKey';
 import { AppDialog } from '../../services/appDialog';
@@ -47,7 +49,7 @@ export default function FocusScreen() {
 
   if (!pending.data) {
     return (
-      <Screen>
+      <Screen style={styles.content}>
         <LoadState
           loading={!pending.isError}
           title={pending.isError ? "Couldn't load your tasks" : 'Loading…'}
@@ -98,7 +100,7 @@ function FocusTask({ todo, next, onNext, onLeave }: {
     const doneToday = countDoneOn(completed.data ?? [], todayKey, user?.timezone);
     return (
       <View style={styles.finished}>
-        <CheckCircle2 size={48} color={colors.success} strokeWidth={1.8} />
+        <CheckCircle2 size={icon.xl} color={colors.success} strokeWidth={1.8} />
         <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.finishedTitle}>{done.title}</Text>
         <Text style={styles.muted}>{doneToday > 1 ? `Done. That's ${doneToday} today.` : 'Done. Nice work.'}</Text>
         {next ? <Button title={`Next: ${next.title}`} onPress={() => onNext('')} style={styles.wide} /> : null}
@@ -172,7 +174,7 @@ function FocusTask({ todo, next, onNext, onLeave }: {
           }))}
           style={styles.step}
         >
-          <View style={styles.stepBox} />
+          <CheckBox checked={false} />
           <Text style={styles.stepName}>{steps[nextStep].name}</Text>
           <Text style={styles.muted}>{nextStep + 1} of {steps.length}</Text>
         </TouchableOpacity>
@@ -191,7 +193,7 @@ function FocusTask({ todo, next, onNext, onLeave }: {
             style={styles.stepInput}
           />
           <TouchableOpacity accessibilityRole="button" accessibilityLabel="Add first step" accessibilityState={{ disabled: !firstStep.trim() }} disabled={!firstStep.trim()} onPress={addFirstStep} style={styles.stepAdd}>
-            <Plus size={20} color={firstStep.trim() ? colors.accent : colors.textDim} strokeWidth={2.6} />
+            <Plus size={icon.md} color={firstStep.trim() ? colors.accent : colors.textDim} strokeWidth={2.2} />
           </TouchableOpacity>
         </View>
       )}
@@ -202,6 +204,7 @@ function FocusTask({ todo, next, onNext, onLeave }: {
       <View style={styles.row}>
         {next ? (
           <Button
+            size="sm"
             title="Something else"
             variant="secondary"
             onPress={() => { stopFor(todo.id); onNext(''); }}
@@ -209,6 +212,7 @@ function FocusTask({ todo, next, onNext, onLeave }: {
           />
         ) : null}
         <Button
+          size="sm"
           title="Not today"
           variant="secondary"
           onPress={() => {
@@ -220,7 +224,7 @@ function FocusTask({ todo, next, onNext, onLeave }: {
         />
       </View>
       <TouchableOpacity accessibilityRole="button" onPress={() => router.push(`/(app)/body-double/request?todoId=${todo.id}`)} style={styles.link}>
-        <Users size={16} color={colors.accentLight} strokeWidth={2.2} />
+        <Users size={icon.sm} color={colors.accentLight} strokeWidth={2.2} />
         <Text style={styles.linkText}>Ask a friend to work alongside you</Text>
       </TouchableOpacity>
     </>
@@ -276,53 +280,51 @@ function FocusTimer({ todo }: { todo: Todo }) {
         <Text style={styles.countdown}>{remaining > 0 ? formatCountdown(remaining) : "Time's up"}</Text>
       </View>
       <View style={styles.row}>
-        <Button title="+5 min" variant="secondary" onPress={() => extend(5)} style={styles.half} />
-        <Button title={remaining > 0 ? 'Stop' : 'Take a break'} variant="secondary" onPress={stop} style={styles.half} />
+        <Button size="sm" title="+5 min" variant="secondary" onPress={() => extend(5)} style={styles.half} />
+        <Button size="sm" title={remaining > 0 ? 'Stop' : 'Take a break'} variant="secondary" onPress={stop} style={styles.half} />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 4, gap: 12 },
-  note: { color: colors.success, fontSize: 13, fontWeight: '600' },
-  title: { color: colors.text, fontSize: 24, lineHeight: 30, fontWeight: '800', letterSpacing: -0.5 },
-  dates: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  muted: { color: colors.textMuted, fontSize: 13, fontWeight: '600' },
+  content: { paddingHorizontal: space.lg, paddingTop: space.xs, gap: space.md },
+  note: { color: colors.success, fontSize: font.label, fontWeight: '600' },
+  title: { color: colors.text, fontSize: font.display, fontWeight: '800' },
+  dates: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  muted: { color: colors.textMuted, fontSize: font.label, fontWeight: '600' },
   step: {
-    minHeight: 52,
+    minHeight: control.md,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 14,
-    borderRadius: 12,
+    gap: space.md,
+    paddingHorizontal: space.md,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  stepBox: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: colors.textDim },
-  stepName: { flex: 1, minWidth: 0, color: colors.text, fontSize: 16, fontWeight: '600', paddingVertical: 12 },
-  stepInput: { flex: 1, minWidth: 0, minHeight: 50, color: colors.text, fontSize: 16, paddingVertical: 0 },
-  stepAdd: { width: 44, height: 44, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
-  timer: { alignItems: 'center', gap: 12, paddingVertical: 8 },
+  stepName: { flex: 1, minWidth: 0, color: colors.text, fontSize: font.title, fontWeight: '600', paddingVertical: space.md },
+  stepInput: { flex: 1, minWidth: 0, minHeight: control.md, color: colors.text, fontSize: font.title, paddingVertical: 0 },
+  stepAdd: { width: 44, height: 44, marginRight: -space.sm, alignItems: 'center', justifyContent: 'center' },
+  timer: { alignItems: 'center', gap: space.md, paddingVertical: space.sm },
   ring: { width: RING, height: RING, alignItems: 'center', justifyContent: 'center' },
-  countdown: { color: colors.text, fontSize: 34, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
-  row: { width: '100%', flexDirection: 'row', gap: 8 },
-  half: { flex: 1, minHeight: 44, paddingVertical: 8, paddingHorizontal: 8 },
+  countdown: { color: colors.text, fontSize: font.hero, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  row: { width: '100%', flexDirection: 'row', gap: space.sm },
+  half: { flex: 1 },
   minutes: {
     flex: 1,
     minHeight: 72,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 14,
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: `${colors.accent}66`,
-    backgroundColor: `${colors.accent}1A`,
+    ...tint(colors.accent),
   },
-  minutesValue: { color: colors.accent, fontSize: 26, fontWeight: '800' },
-  link: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  linkText: { color: colors.accentLight, fontSize: 14, fontWeight: '700' },
-  finished: { alignItems: 'center', gap: 12, paddingTop: 40 },
-  finishedTitle: { color: colors.text, fontSize: 22, fontWeight: '800', textAlign: 'center' },
+  minutesValue: { color: colors.accent, fontSize: font.display, fontWeight: '800' },
+  link: { minHeight: control.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
+  linkText: { color: colors.accentLight, fontSize: font.body, fontWeight: '700' },
+  finished: { alignItems: 'center', gap: space.md, paddingTop: space.xxl },
+  finishedTitle: { color: colors.text, fontSize: font.display, fontWeight: '800', textAlign: 'center' },
   wide: { alignSelf: 'stretch' },
 });

@@ -6,7 +6,6 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import Animated, {
@@ -16,13 +15,15 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import { completionLayout, completionExit, completionEnter, countEnter } from '../completion/CompletionLayout';
+import { completionLayout, completionExit, completionEnter } from '../completion/CompletionLayout';
 import { GripVertical } from 'lucide-react-native';
 import { colors } from '../../constants/colors';
+import { control, icon, space } from '../../constants/layout';
 import { easeOut, gentleDuration, gentleEnter, gentleLayout, listLayout, rowEnter } from '../../constants/motion';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { Todo } from '../../services/todos.api';
 import { dragTarget, moveTask } from '../../services/todoOrder';
+import { SectionHeader } from '../ui/SectionHeader';
 import { TodoCard } from './TodoCard';
 
 // Drag-only timings: siblings make room quickly, the dropped row lands a little slower.
@@ -181,9 +182,8 @@ export function ReorderableTaskBoard({ groups, loading, onRefresh, onComplete, o
               ? { ...source, data: moveTask(source.data, drop.from, drop.to) } : source;
             return (
               <Fragment key={group.priority}>
-                <Animated.View testID={`task-group-${group.priority}`} layout={reflow} exiting={completionExit} style={[styles.header, { marginTop: groupIndex === 0 ? 4 : 10 }]}>
-                  <Text style={[styles.title, { color: group.meta.color }]}>{group.meta.label}</Text>
-                  <Animated.Text key={group.data.length} entering={countEnter} style={styles.count}>{group.data.length}</Animated.Text>
+                <Animated.View testID={`task-group-${group.priority}`} layout={reflow} exiting={completionExit} style={groupIndex > 0 && { marginTop: space.sm }}>
+                  <SectionHeader title={group.meta.label} count={group.data.length} color={group.meta.color} />
                 </Animated.View>
                 {group.data.map((todo, index) => {
                   const sameGroup = drag?.group.priority === group.priority;
@@ -360,18 +360,15 @@ function DragHandle(props: {
         if (event.nativeEvent.actionName === 'decrement') props.onStep(-1);
       }}
     >
-      <GripVertical size={18} color={colors.textDim} />
+      <GripVertical size={icon.md} color={colors.textDim} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   scroll: { flex: 1, minHeight: 0 },
-  list: { paddingHorizontal: 16, paddingBottom: 72 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
-  title: { fontSize: 13, fontWeight: '700', letterSpacing: 0.2 },
-  count: { color: colors.textDim, fontSize: 12, fontWeight: '700' },
+  list: { paddingHorizontal: space.lg, paddingBottom: control.md + space.xl },
   raised: { zIndex: 2 },
   dragging: { boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25)' },
-  handle: { width: 40, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  handle: { width: 44, minHeight: control.sm, justifyContent: 'center', alignItems: 'center' },
 });

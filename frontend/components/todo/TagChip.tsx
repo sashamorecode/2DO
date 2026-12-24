@@ -1,5 +1,7 @@
 import React from 'react';
 import { Text, View, StyleSheet } from 'react-native';
+import { tint } from '../../constants/colors';
+import { font, radius, space } from '../../constants/layout';
 import { Tag } from '../../services/tags.api';
 
 interface Props {
@@ -8,7 +10,7 @@ interface Props {
 
 export function TagChip({ tag }: Props) {
   return (
-    <View style={[styles.chip, { borderColor: tag.color, backgroundColor: `${tag.color}26` }]}>
+    <View style={[styles.chip, tint(tag.color)]}>
       <Text style={[styles.text, { color: tag.color }]} numberOfLines={1}>
         {tag.name}
       </Text>
@@ -19,13 +21,13 @@ export function TagChip({ tag }: Props) {
 const styles = StyleSheet.create({
   chip: {
     borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xxs,
     maxWidth: 140,
   },
   text: {
-    fontSize: 11,
+    fontSize: font.badge,
     fontWeight: '700',
   },
 });

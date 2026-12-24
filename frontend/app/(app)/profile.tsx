@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Pencil } from 'lucide-react-native';
 import { colors } from '../../constants/colors';
+import { font, icon, space } from '../../constants/layout';
 import { Avatar } from '../../components/ui/Avatar';
 import { Screen } from '../../components/ui/Screen';
 import { Input } from '../../components/ui/Input';
@@ -82,7 +83,7 @@ export default function ProfileScreen() {
     <Screen>
       <KeyboardAwareScrollView contentContainerStyle={styles.container}>
         {editing ? (
-          <View style={{ gap: 8 }}>
+          <View style={{ gap: space.sm }}>
             <Controller
               control={control}
               name="username"
@@ -107,7 +108,7 @@ export default function ProfileScreen() {
               <Text style={styles.email}>{user?.email ?? ''}</Text>
             </View>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="Edit username" onPress={() => setEditing(true)} style={styles.edit}>
-              <Pencil size={18} color={colors.accentLight} strokeWidth={2.2} />
+              <Pencil size={icon.md} color={colors.accentLight} strokeWidth={2.2} />
             </TouchableOpacity>
           </View>
         )}
@@ -138,9 +139,9 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { paddingHorizontal: 16, paddingTop: 4, gap: 16 },
-  identity: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  name: { color: colors.text, fontSize: 18, fontWeight: '700' },
-  email: { color: colors.textMuted, fontSize: 14 },
+  container: { paddingHorizontal: space.lg, paddingTop: space.xs, gap: space.lg },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  name: { color: colors.text, fontSize: font.heading, fontWeight: '800' },
+  email: { color: colors.textMuted, fontSize: font.body },
   edit: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

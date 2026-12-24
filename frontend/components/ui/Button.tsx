@@ -1,59 +1,51 @@
 import React from 'react';
 import { TouchableOpacity, Text, StyleSheet, ActivityIndicator, ViewStyle } from 'react-native';
-import { colors } from '../../constants/colors';
+import { colors, tint } from '../../constants/colors';
+import { control, font, radius, space } from '../../constants/layout';
+
+const variants = {
+  primary: { backgroundColor: colors.accent, borderColor: colors.accentDark, color: colors.onAccent },
+  secondary: { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.accentLight },
+  success: { ...tint(colors.success), color: colors.success },
+  warning: { ...tint(colors.warning), color: colors.warning },
+  danger: { ...tint(colors.error), color: colors.error },
+} as const;
 
 interface Props {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'danger';
+  variant?: keyof typeof variants;
+  /** sm is for actions inside a card or sharing a row. */
+  size?: 'sm' | 'md';
+  accessibilityLabel?: string;
   loading?: boolean;
   disabled?: boolean;
   style?: ViewStyle;
 }
 
-const variants = {
-  primary: {
-    bg: colors.accent,
-    border: colors.accentDark,
-    text: colors.onAccent,
-  },
-  secondary: {
-    bg: colors.surfaceAlt,
-    border: colors.border,
-    text: colors.accentLight,
-  },
-  danger: {
-    bg: colors.error + '22',
-    border: colors.error,
-    text: colors.error,
-  },
-} as const;
-
-export function Button({ title, onPress, variant = 'primary', loading, disabled, style }: Props) {
-  const v = variants[variant];
+export function Button({ title, onPress, variant = 'primary', size = 'md', accessibilityLabel = title, loading, disabled, style }: Props) {
+  const { color, ...surface } = variants[variant];
 
   return (
     <TouchableOpacity
       accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
       onPress={onPress}
       disabled={disabled || loading}
       style={[
         styles.btn,
-        {
-          backgroundColor: v.bg,
-          borderColor: v.border,
-          opacity: disabled || loading ? 0.55 : 1,
-        },
+        size === 'sm' && styles.small,
+        surface,
+        { opacity: disabled || loading ? 0.55 : 1 },
         style,
       ]}
       activeOpacity={0.8}
     >
       {loading ? (
-        <ActivityIndicator color={v.text} size="small" />
+        <ActivityIndicator color={color} size="small" />
       ) : (
-        <Text numberOfLines={2} style={[styles.label, { color: v.text }]}>{title}</Text>
+        <Text numberOfLines={2} style={[styles.label, size === 'sm' && styles.smallLabel, { color }]}>{title}</Text>
       )}
     </TouchableOpacity>
   );
@@ -61,13 +53,15 @@ export function Button({ title, onPress, variant = 'primary', loading, disabled,
 
 const styles = StyleSheet.create({
   btn: {
-    minHeight: 48,
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 12,
+    minHeight: control.md,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
-  label: { fontWeight: '700', fontSize: 15, letterSpacing: 0.2, textAlign: 'center' },
+  small: { minHeight: control.sm, paddingVertical: space.xs, paddingHorizontal: space.sm },
+  label: { fontWeight: '700', fontSize: font.title, textAlign: 'center' },
+  smallLabel: { fontSize: font.body },
 });

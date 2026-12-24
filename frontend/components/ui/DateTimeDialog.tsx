@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { colors } from '../../constants/colors';
+import { control, font, radius, space } from '../../constants/layout';
 import { calendarDays, applyTime } from '../../services/datePicker';
 import { DialogActions } from './ThemedDialog';
 
@@ -18,11 +19,11 @@ export function DateTimeDialog({ mode, value, onSave, onClose }: {
       {mode === 'date' ? <View>
         <View style={styles.monthRow}>
           <Pressable accessibilityRole="button" accessibilityLabel="Previous month" style={styles.arrow} onPress={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1, 12))}>
-            <ChevronLeft color={colors.accentLight} size={22} />
+            <ChevronLeft color={colors.accentLight} size={24} />
           </Pressable>
           <Text style={styles.month} accessibilityLiveRegion="polite">{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Next month" style={styles.arrow} onPress={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1, 12))}>
-            <ChevronRight color={colors.accentLight} size={22} />
+            <ChevronRight color={colors.accentLight} size={24} />
           </Pressable>
         </View>
         <View style={styles.grid}>
@@ -43,7 +44,7 @@ export function DateTimeDialog({ mode, value, onSave, onClose }: {
           })}
         </View>
         <Text style={styles.hint}>Selected: {selected.toLocaleDateString(undefined, { dateStyle: 'medium' })}</Text>
-      </View> : <View style={{ gap: 12 }}>
+      </View> : <View style={{ gap: space.md }}>
         <Text style={styles.hint}>24-hour time</Text>
         <View style={styles.timeRow}>
           <View style={styles.timeField}><Text style={styles.hint}>Hour</Text><TextInput
@@ -67,17 +68,17 @@ export function DateTimeDialog({ mode, value, onSave, onClose }: {
 }
 
 const styles = StyleSheet.create({
-  monthRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
-  arrow: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  month: { flex: 1, color: colors.text, fontSize: 16, fontWeight: '700', textAlign: 'center' },
+  monthRow: { flexDirection: 'row', alignItems: 'center', marginBottom: space.md },
+  arrow: { minWidth: 44, minHeight: control.sm, alignItems: 'center', justifyContent: 'center' },
+  month: { flex: 1, color: colors.text, fontSize: font.title, fontWeight: '700', textAlign: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  weekday: { width: '14.285714%', textAlign: 'center', color: colors.textMuted, paddingVertical: 8 },
-  dayCell: { width: '14.285714%', minHeight: 44, padding: 1 },
-  day: { flex: 1, minHeight: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  weekday: { width: '14.285714%', textAlign: 'center', color: colors.textMuted, paddingVertical: space.sm },
+  dayCell: { width: '14.285714%', minHeight: control.sm, padding: space.xxs },
+  day: { flex: 1, minHeight: control.sm, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   selected: { backgroundColor: colors.accent },
-  dayText: { color: colors.text, fontSize: 16, fontWeight: '600' },
-  hint: { color: colors.textMuted, fontSize: 13, marginTop: 8 },
-  timeRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  timeField: { flex: 1, gap: 6 },
-  input: { backgroundColor: colors.bg, borderColor: colors.border, borderWidth: 1, borderRadius: 12, color: colors.text, fontSize: 28, padding: 14, textAlign: 'center' },
+  dayText: { color: colors.text, fontSize: font.title, fontWeight: '600' },
+  hint: { color: colors.textMuted, fontSize: font.label, marginTop: space.sm },
+  timeRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  timeField: { flex: 1, gap: space.sm },
+  input: { backgroundColor: colors.bg, borderColor: colors.border, borderWidth: 1, borderRadius: radius.md, color: colors.text, fontSize: font.hero, padding: space.md, textAlign: 'center' },
 });

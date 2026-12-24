@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Platform, TouchableOpacity } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { colors } from '../../constants/colors';
+import { font, radius, space } from '../../constants/layout';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { KeyboardAwareScrollView } from '../../components/ui/KeyboardAwareScrollView';
@@ -77,7 +78,7 @@ export default function EmailOTPScreen() {
           textContentType="oneTimeCode"
         />
 
-        <Button title="Verify & Sign In" onPress={onVerify} loading={verifying} style={{ marginTop: 8 }} />
+        <Button title="Verify & Sign In" onPress={onVerify} loading={verifying} style={{ marginTop: space.sm }} />
 
         <TouchableOpacity onPress={onResend} disabled={resending} style={styles.resend}>
           <Text style={styles.resendText}>
@@ -90,23 +91,23 @@ export default function EmailOTPScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { paddingHorizontal: 24, paddingVertical: 32, flexGrow: 1 },
-  title: { fontSize: 28, fontWeight: '800', color: colors.text, marginBottom: 8 },
-  subtitle: { color: colors.textMuted, fontSize: 15, marginBottom: 32 },
+  container: { paddingHorizontal: space.xl, paddingVertical: space.xxl, flexGrow: 1 },
+  title: { fontSize: font.display, fontWeight: '800', color: colors.text, marginBottom: space.sm },
+  subtitle: { color: colors.textMuted, fontSize: font.body, marginBottom: space.xxl },
   email: { color: colors.text, fontWeight: '600' },
-  resend: { marginTop: 24, alignItems: 'center' },
-  resendText: { color: colors.textMuted, fontSize: 14 },
+  resend: { marginTop: space.xl, alignItems: 'center' },
+  resendText: { color: colors.textMuted, fontSize: font.body },
   resendBold: { color: colors.accentLight, fontWeight: '700' },
   devBanner: {
     backgroundColor: '#fef3c7',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 24,
+    borderRadius: radius.md,
+    padding: space.lg,
+    marginBottom: space.xl,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: space.sm,
   },
-  devBannerLabel: { color: '#92400e', fontSize: 14, fontWeight: '600' },
-  devBannerCode: { color: '#92400e', fontSize: 28, fontWeight: '900', letterSpacing: 4, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
+  devBannerLabel: { color: '#92400e', fontSize: font.body, fontWeight: '600' },
+  devBannerCode: { color: '#92400e', fontSize: font.hero, fontWeight: '800', letterSpacing: 4, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
 });

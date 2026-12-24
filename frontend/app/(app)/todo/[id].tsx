@@ -1,11 +1,13 @@
 import { AppDialog } from '../../../services/appDialog';
-import React, { useRef } from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Timer, Trash2, Users, WifiOff } from 'lucide-react-native';
+import { Timer, Trash2, Users } from 'lucide-react-native';
 import { colors } from '../../../constants/colors';
+import { font, icon, space } from '../../../constants/layout';
 import { LoadState } from '../../../components/ui/LoadState';
+import { OfflineBanner } from '../../../components/ui/OfflineBanner';
 import { Screen } from '../../../components/ui/Screen';
 import { TodoForm } from '../../../components/todo/TodoForm';
 import { todosApi, CreateTodoInput, Todo } from '../../../services/todos.api';
@@ -18,6 +20,7 @@ import { useFocusStore } from '../../../store/focusStore';
 export default function EditTodoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const navigation = useNavigation();
   const qc = useQueryClient();
   const timezone = useAuthStore((s) => s.user?.timezone);
   const userId = useAuthStore((s) => s.user?.id) ?? '';
@@ -76,6 +79,40 @@ export default function EditTodoScreen() {
     ]);
   }
 
+  // Runs on every render, including while loading: this screen stays mounted
+  // between tasks, and the header must never act on the previous one.
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: todo ? () => (
+        <View style={styles.actions}>
+          {todo.status === 'pending' ? (
+            <>
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={() => router.push({ pathname: '/(app)/focus', params: { todoId: id } })}
+                style={styles.focusAction}
+              >
+                <Timer size={icon.sm} color={colors.accent} strokeWidth={2.2} />
+                <Text style={styles.focusText} maxFontSizeMultiplier={1.3}>Focus</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Request body double"
+                onPress={() => router.push(`/(app)/body-double/request?todoId=${id}`)}
+                style={styles.iconAction}
+              >
+                <Users size={icon.md} color={colors.accentLight} strokeWidth={2.2} />
+              </TouchableOpacity>
+            </>
+          ) : null}
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Delete task" onPress={confirmDelete} style={styles.iconAction}>
+            <Trash2 size={icon.md} color={colors.error} strokeWidth={2.2} />
+          </TouchableOpacity>
+        </View>
+      ) : undefined,
+    });
+  });
+
   if (isLoading) {
     return (
       <Screen style={styles.centered}>
@@ -86,7 +123,7 @@ export default function EditTodoScreen() {
 
   if (!todo) {
     return (
-      <Screen>
+      <Screen style={styles.screen}>
         <LoadState
           title={isOnline ? "Couldn't load this task" : "This task isn't available offline"}
           description="Your task has not been changed. Try loading it again when connected."
@@ -98,38 +135,7 @@ export default function EditTodoScreen() {
 
   return (
     <Screen style={styles.screen}>
-      {!isOnline ? (
-        <View style={styles.offlineRow}>
-          <WifiOff size={14} color={colors.warning} strokeWidth={2.2} />
-          <Text style={styles.offlineText}>Offline — changes will sync when reconnected</Text>
-        </View>
-      ) : null}
-      <View style={styles.actions}>
-        {todo.status === 'pending' ? (
-          <>
-            <TouchableOpacity
-              accessibilityRole="button"
-              onPress={() => router.push({ pathname: '/(app)/focus', params: { todoId: id } })}
-              style={[styles.action, styles.focusAction]}
-            >
-              <Timer size={16} color={colors.accent} strokeWidth={2.4} />
-              <Text style={[styles.actionText, { color: colors.accent }]}>Focus</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="Request body double"
-              onPress={() => router.push(`/(app)/body-double/request?todoId=${id}`)}
-              style={styles.action}
-            >
-              <Users size={16} color={colors.accentLight} strokeWidth={2.2} />
-              <Text style={styles.actionText}>Body double</Text>
-            </TouchableOpacity>
-          </>
-        ) : null}
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Delete task" onPress={confirmDelete} style={styles.deleteBtn}>
-          <Trash2 size={18} color={colors.error} strokeWidth={2.2} />
-        </TouchableOpacity>
-      </View>
+      {!isOnline ? <OfflineBanner message="Offline. Changes will sync when you reconnect." /> : null}
       <TodoForm
         key={id}
         revision={todo.updated_at}
@@ -155,23 +161,16 @@ export default function EditTodoScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { paddingHorizontal: 16, paddingTop: 4 },
+  screen: { paddingHorizontal: space.lg, paddingTop: space.xs },
   centered: { justifyContent: 'center', alignItems: 'center', flex: 1 },
-  offlineRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
-  offlineText: { flex: 1, color: colors.warning, fontSize: 12, fontWeight: '700' },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
-  action: {
-    minHeight: 44,
-    flexShrink: 1,
+  actions: { flexDirection: 'row', alignItems: 'center', marginRight: space.sm },
+  focusAction: {
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
+    gap: space.sm,
+    paddingHorizontal: space.md,
   },
-  focusAction: { borderColor: colors.accent + '66', backgroundColor: colors.accent + '1A' },
-  actionText: { flexShrink: 1, color: colors.accentLight, fontWeight: '700', fontSize: 14 },
-  deleteBtn: { width: 44, height: 44, marginLeft: 'auto', alignItems: 'center', justifyContent: 'center' },
+  focusText: { color: colors.accent, fontWeight: '700', fontSize: font.body },
+  iconAction: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

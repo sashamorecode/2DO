@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { colors } from '../../constants/colors';
+import { control, font, radius, space } from '../../constants/layout';
 import { ChristmasArtwork } from '../../components/theme/ChristmasArtwork';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
@@ -76,7 +77,7 @@ export default function LoginScreen() {
           title="Continue with Google"
           onPress={onGoogle}
           loading={googleLoading}
-          style={{ marginBottom: 24 }}
+          style={{ marginBottom: space.xl }}
         />
 
         <View style={styles.divider}>
@@ -125,35 +126,34 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 24,
-    paddingTop: 32,
-    paddingBottom: 32,
+    paddingHorizontal: space.xl,
+    paddingTop: space.xxl,
+    paddingBottom: space.xxl,
     flexGrow: 1,
   },
-  artHeader: { minHeight: 190, justifyContent: 'center', marginBottom: 20 },
+  artHeader: { minHeight: 190, justifyContent: 'center', marginBottom: space.lg },
   artwork: { position: 'absolute', right: -12, top: 0, width: 196, height: 183 },
   logo: {
-    fontSize: 64,
-    fontWeight: '900',
+    fontSize: 64, // ui-scale: the wordmark is artwork.
+    fontWeight: '800',
     color: colors.accentLight,
-    marginBottom: 6,
+    marginBottom: space.sm,
     letterSpacing: -2,
   },
-  divider: { flexDirection: 'row', alignItems: 'center', marginBottom: 20, marginTop: 4 },
+  divider: { flexDirection: 'row', alignItems: 'center', marginBottom: space.lg, marginTop: space.xs },
   dividerLine: { flex: 1, height: 1, backgroundColor: colors.border },
-  dividerText: { color: colors.textMuted, marginHorizontal: 12, fontSize: 12, fontWeight: '600', letterSpacing: 1 },
-  devDivider: { flexDirection: 'row', alignItems: 'center', marginTop: 28, marginBottom: 12 },
+  dividerText: { color: colors.textMuted, marginHorizontal: space.md, fontSize: font.caption, fontWeight: '600' },
+  devDivider: { flexDirection: 'row', alignItems: 'center', marginTop: space.xl, marginBottom: space.md },
   devDividerLine: { flex: 1, height: 1, backgroundColor: colors.border },
-  devDividerText: { color: '#d4a574', marginHorizontal: 12, fontSize: 10, fontWeight: '700', letterSpacing: 2, textTransform: 'uppercase' },
+  devDividerText: { color: '#d4a574', marginHorizontal: space.md, fontSize: font.caption, fontWeight: '600' },
   devBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 24,
-    borderRadius: 14,
+    minHeight: control.md,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: colors.border,
     borderStyle: 'dashed',
   },
-  devBtnText: { color: colors.textMuted, fontSize: 13, fontWeight: '600' },
+  devBtnText: { color: colors.textMuted, fontSize: font.label, fontWeight: '600' },
 });

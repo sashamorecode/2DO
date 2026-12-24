@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Users } from 'lucide-react-native';
-import { colors } from '../../constants/colors';
+import { colors, tint } from '../../constants/colors';
+import { avatar, font, icon, radius, space } from '../../constants/layout';
 
 interface Props {
   companions: string;
@@ -21,7 +22,7 @@ export function SessionCard({
   return (
     <View style={styles.card}>
       <View style={styles.iconContainer}>
-        <Users size={16} color={colors.accentLight} strokeWidth={2.2} />
+        <Users size={icon.sm} color={colors.accentLight} strokeWidth={2.2} />
       </View>
       <View style={styles.info}>
         <Text style={styles.title} numberOfLines={1}>
@@ -38,26 +39,25 @@ export function SessionCard({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
-    borderRadius: 12,
-    padding: 10,
-    marginBottom: 8,
+    borderRadius: radius.md,
+    padding: space.md,
+    marginBottom: space.sm,
     borderWidth: 1,
-    borderColor: colors.accent + '44',
+    borderColor: colors.border,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: space.md,
   },
   iconContainer: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: colors.accent + '22',
+    width: avatar.md,
+    height: avatar.md,
+    borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.accent,
+    ...tint(colors.accent),
     alignItems: 'center',
     justifyContent: 'center',
   },
-  info: { flex: 1, gap: 2 },
-  title: { color: colors.text, fontSize: 14, fontWeight: '700' },
-  subtitle: { color: colors.textMuted, fontSize: 12 },
+  info: { flex: 1, gap: space.xxs },
+  title: { color: colors.text, fontSize: font.title, fontWeight: '600' },
+  subtitle: { color: colors.textMuted, fontSize: font.caption },
 });

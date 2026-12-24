@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { CheckCircle2, RotateCcw, Lock } from 'lucide-react-native';
 import { colors } from '../../constants/colors';
+import { control, font, icon, radius, space } from '../../constants/layout';
 import { Todo } from '../../services/todos.api';
 import { TagChip } from './TagChip';
 import { formatDateTimeInTimeZone } from '../../services/timezone';
@@ -27,13 +28,13 @@ export function FinishedRow({ todo, onReopen, onPress, ownerLabel }: Props) {
   return (
     <View style={styles.card}>
       <TouchableOpacity accessibilityRole={onPress ? "button" : undefined} accessibilityHint="Opens task details" style={styles.left} onPress={onPress} activeOpacity={0.85} disabled={!onPress}>
-        <CheckCircle2 size={20} color={colors.success} strokeWidth={2.2} />
+        <CheckCircle2 size={icon.md} color={colors.success} strokeWidth={2.2} />
         <View style={styles.content}>
           <View style={styles.titleRow}>
             <Text style={styles.title} numberOfLines={2}>
               {todo.title}
             </Text>
-            {todo.is_private && <Lock size={12} color={colors.textDim} strokeWidth={2.4} />}
+            {todo.is_private && <Lock size={icon.xs} color={colors.textDim} strokeWidth={2.5} />}
           </View>
           <View style={styles.meta}>
             {ownerLabel ? <Text style={styles.ownerLabel}>{ownerLabel}</Text> : null}
@@ -55,7 +56,7 @@ export function FinishedRow({ todo, onReopen, onPress, ownerLabel }: Props) {
           style={styles.reopenBtn}
           accessibilityLabel={`Reactivate task: ${todo.title}`}
         >
-          <RotateCcw size={16} color={colors.accentLight} strokeWidth={2.4} />
+          <RotateCcw size={icon.sm} color={colors.accentLight} strokeWidth={2.2} />
         </TouchableOpacity>
       ) : null}
     </View>
@@ -65,32 +66,30 @@ export function FinishedRow({ todo, onReopen, onPress, ownerLabel }: Props) {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
-    borderRadius: 12,
-    marginBottom: 8,
+    borderRadius: radius.md,
+    marginBottom: space.sm,
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
     borderColor: colors.border,
   },
-  left: { flexDirection: 'row', alignItems: 'center', flex: 1, minHeight: 52, gap: 12, paddingVertical: 8, paddingLeft: 12, paddingRight: 8 },
-  content: { flex: 1, gap: 3 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  left: { flexDirection: 'row', alignItems: 'center', flex: 1, minHeight: control.md, gap: space.md, paddingVertical: space.sm, paddingLeft: space.md, paddingRight: space.sm },
+  content: { flex: 1, gap: space.xs },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   title: {
     color: colors.textMuted,
-    fontSize: 15,
+    fontSize: font.title,
     fontWeight: '600',
     flexShrink: 1,
     textDecorationLine: 'line-through',
     textDecorationColor: colors.textDim,
   },
-  meta: { flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
+  meta: { flexDirection: 'row', gap: space.sm, alignItems: 'center', flexWrap: 'wrap' },
   ownerLabel: {
     color: colors.accentLight,
-    fontSize: 11,
+    fontSize: font.caption,
     fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
   },
-  finishedAt: { color: colors.textDim, fontSize: 12, fontWeight: '500' },
-  reopenBtn: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  finishedAt: { color: colors.textDim, fontSize: font.caption, fontWeight: '600' },
+  reopenBtn: { width: 48, minHeight: control.md, alignItems: 'center', justifyContent: 'center' },
 });

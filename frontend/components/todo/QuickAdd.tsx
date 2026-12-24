@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { ListPlus, Plus } from 'lucide-react-native';
 import { colors } from '../../constants/colors';
+import { control, font, icon, radius, space } from '../../constants/layout';
 import { PRIORITIES, PRIORITY_ORDER, Priority } from '../../constants/priorities';
 import { Chip } from '../ui/Chip';
 
@@ -56,7 +57,7 @@ export function QuickAdd({ defaultDay, onAdd, onDetails }: Props) {
           onPress={() => { onDetails(task); clear(); }}
           style={styles.iconButton}
         >
-          <ListPlus size={20} color={colors.textMuted} strokeWidth={2.2} />
+          <ListPlus size={icon.md} color={colors.textMuted} strokeWidth={2.2} />
         </TouchableOpacity>
         <TouchableOpacity
           accessibilityRole="button"
@@ -66,7 +67,7 @@ export function QuickAdd({ defaultDay, onAdd, onDetails }: Props) {
           onPress={() => { if (task) { onAdd(task); clear(); } }}
           style={[styles.iconButton, styles.addButton, !task && styles.addButtonIdle]}
         >
-          <Plus size={20} color={task ? colors.onAccent : colors.textDim} strokeWidth={2.8} />
+          <Plus size={icon.md} color={task ? colors.onAccent : colors.textDim} strokeWidth={2.2} />
         </TouchableOpacity>
       </View>
       {title ? (
@@ -100,21 +101,21 @@ export function QuickAdd({ defaultDay, onAdd, onDetails }: Props) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 6 },
+  wrap: { gap: space.sm },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 12,
-    paddingLeft: 12,
-    paddingRight: 3,
+    borderRadius: radius.md,
+    paddingLeft: space.md,
+    paddingRight: space.xs,
   },
-  input: { flex: 1, minWidth: 0, minHeight: 46, color: colors.text, fontSize: 16, paddingVertical: 0 },
-  iconButton: { width: 44, height: 40, alignItems: 'center', justifyContent: 'center' },
-  addButton: { backgroundColor: colors.accent, borderRadius: 9 },
+  input: { flex: 1, minWidth: 0, minHeight: control.md, color: colors.text, fontSize: font.title, paddingVertical: 0 },
+  iconButton: { width: 44, height: 38, alignItems: 'center', justifyContent: 'center' },
+  addButton: { backgroundColor: colors.accent, borderRadius: radius.sm },
   addButtonIdle: { backgroundColor: colors.surfaceAlt },
-  choices: { alignItems: 'center', gap: 5, paddingVertical: 3 },
-  divider: { width: 1, height: 20, backgroundColor: colors.border, marginHorizontal: 1 },
+  choices: { alignItems: 'center', gap: space.xs, paddingVertical: space.xs },
+  divider: { width: 1, height: 20, backgroundColor: colors.border, marginHorizontal: space.xxs },
 });

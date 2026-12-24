@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { AppDialog, useDialogStore } from '../../services/appDialog';
 import { Calendar as CalendarIcon, Clock as ClockIcon, X } from 'lucide-react-native';
 import { colors } from '../../constants/colors';
+import { control, font, icon, space } from '../../constants/layout';
 import { Chip } from './Chip';
 
 interface Props {
@@ -86,7 +87,9 @@ export function DateTimeField({ label, disabled, date, hasTime, onDate, onHasTim
                 onClear={() => onHasTime(false)}
               />
             ) : (
-              <Chip disabled={disabled} label="+ Time" accessibilityLabel={`Add time to ${label.toLowerCase()}`} onPress={() => openPicker('time')} />
+              <TouchableOpacity disabled={disabled} accessibilityRole="button" accessibilityLabel={`Add time to ${label.toLowerCase()}`} style={styles.value} onPress={() => openPicker('time')}>
+                <Text style={styles.addTime}>+ Time</Text>
+              </TouchableOpacity>
             )}
           </>
         )}
@@ -105,14 +108,14 @@ function Value({ Icon, text, accessibilityLabel, clearLabel, disabled, onPress, 
   onClear?: () => void;
 }) {
   return (
-    <View style={styles.value}>
-      <TouchableOpacity disabled={disabled} accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={[styles.valueMain, !onClear && { paddingRight: 12 }]} onPress={onPress}>
-        <Icon size={14} color={colors.accentLight} strokeWidth={2.2} />
+    <View style={styles.valueRow}>
+      <TouchableOpacity disabled={disabled} accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={styles.value} onPress={onPress}>
+        <Icon size={icon.sm} color={colors.accentLight} strokeWidth={2.2} />
         <Text style={styles.valueText}>{text}</Text>
       </TouchableOpacity>
       {onClear ? (
         <TouchableOpacity disabled={disabled} accessibilityRole="button" accessibilityLabel={clearLabel} style={styles.clear} onPress={onClear}>
-          <X size={14} color={colors.textMuted} strokeWidth={2.4} />
+          <X size={icon.sm} color={colors.textMuted} strokeWidth={2.2} />
         </TouchableOpacity>
       ) : null}
     </View>
@@ -120,19 +123,12 @@ function Value({ Icon, text, accessibilityLabel, clearLabel, disabled, onPress, 
 }
 
 const styles = StyleSheet.create({
-  container: { flexDirection: 'row', alignItems: 'center', marginBottom: 10, gap: 8 },
-  label: { width: 72, color: colors.textMuted, fontSize: 13, fontWeight: '600' },
-  choices: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  value: {
-    maxWidth: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.accentMuted,
-    backgroundColor: colors.surface,
-  },
-  valueMain: { flexShrink: 1, minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 12, paddingRight: 2 },
-  valueText: { flexShrink: 1, color: colors.text, fontSize: 14, fontWeight: '600' },
-  clear: { width: 36, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
+  container: { minHeight: control.sm, flexDirection: 'row', alignItems: 'center', marginBottom: space.xs, gap: space.sm },
+  label: { width: 72, color: colors.textMuted, fontSize: font.label, fontWeight: '600' },
+  choices: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
+  valueRow: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center' },
+  value: { flexShrink: 1, minHeight: control.sm, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  valueText: { flexShrink: 1, color: colors.text, fontSize: font.body, fontWeight: '600' },
+  addTime: { color: colors.accentLight, fontSize: font.body, fontWeight: '600' },
+  clear: { width: 36, minHeight: control.sm, alignItems: 'center', justifyContent: 'center' },
 });

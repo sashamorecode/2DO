@@ -1,7 +1,9 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { colors } from '../../constants/colors';
+import { View, Text, StyleSheet } from 'react-native';
+import { colors, tint } from '../../constants/colors';
+import { font, radius, space } from '../../constants/layout';
 import { Avatar } from '../ui/Avatar';
+import { Button } from '../ui/Button';
 
 interface Props {
   username: string;
@@ -42,33 +44,9 @@ export function BodyDoubleInvitationCard({
       ) : null}
 
       <View style={styles.actions}>
-        <TouchableOpacity
-          style={[styles.btn, styles.acceptBtn]}
-          onPress={onAccept}
-          disabled={disabled}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !!disabled }}
-        >
-          <Text style={styles.acceptText}>Accept</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.btn, styles.maybeBtn]}
-          onPress={onMaybe}
-          disabled={disabled}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !!disabled }}
-        >
-          <Text style={styles.maybeText}>Maybe</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.btn, styles.declineBtn]}
-          onPress={onDecline}
-          disabled={disabled}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !!disabled }}
-        >
-          <Text style={styles.declineText}>Can't Come</Text>
-        </TouchableOpacity>
+        <Button size="sm" variant="success" title="Accept" onPress={onAccept} disabled={disabled} style={styles.button} />
+        <Button size="sm" variant="warning" title="Maybe" onPress={onMaybe} disabled={disabled} style={styles.button} />
+        <Button size="sm" variant="danger" title="Can't Come" onPress={onDecline} disabled={disabled} style={styles.button} />
       </View>
     </View>
   );
@@ -77,55 +55,30 @@ export function BodyDoubleInvitationCard({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 10,
+    borderRadius: radius.md,
+    padding: space.md,
+    marginBottom: space.sm,
     borderWidth: 1,
-    borderColor: colors.accent + '55',
-    gap: 10,
+    borderColor: tint(colors.accent).borderColor,
+    gap: space.sm,
   },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: space.md,
   },
-  info: { flex: 1, gap: 2 },
-  name: { color: colors.text, fontSize: 15, fontWeight: '700' },
-  taskTitle: { color: colors.textMuted, fontSize: 13 },
-  date: { color: colors.accentLight, fontSize: 12, fontWeight: '600' },
+  info: { flex: 1, gap: space.xxs },
+  name: { color: colors.text, fontSize: font.title, fontWeight: '600' },
+  taskTitle: { color: colors.textMuted, fontSize: font.label },
+  date: { color: colors.accentLight, fontSize: font.caption, fontWeight: '600' },
   messageBox: {
-    backgroundColor: colors.bg + '66',
-    borderRadius: 8,
-    padding: 10,
+    backgroundColor: colors.bg,
+    borderRadius: radius.sm,
+    padding: space.sm,
     borderLeftWidth: 3,
     borderLeftColor: colors.accentMuted,
   },
-  messageText: { color: colors.textMuted, fontSize: 13, fontStyle: 'italic' },
-  actions: { flexDirection: 'row', gap: 8 },
-  btn: {
-    flex: 1,
-    minHeight: 44,
-    paddingHorizontal: 8,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  acceptBtn: {
-    backgroundColor: colors.success + '22',
-    borderWidth: 1,
-    borderColor: colors.success,
-  },
-  maybeBtn: {
-    backgroundColor: colors.warning + '22',
-    borderWidth: 1,
-    borderColor: colors.warning,
-  },
-  declineBtn: {
-    backgroundColor: colors.error + '22',
-    borderWidth: 1,
-    borderColor: colors.error,
-  },
-  acceptText: { color: colors.success, fontWeight: '700', fontSize: 13 },
-  maybeText: { color: colors.warning, fontWeight: '700', fontSize: 13 },
-  declineText: { color: colors.error, fontWeight: '700', fontSize: 13 },
+  messageText: { color: colors.textMuted, fontSize: font.label, fontStyle: 'italic' },
+  actions: { flexDirection: 'row', gap: space.sm },
+  button: { flex: 1 },
 });

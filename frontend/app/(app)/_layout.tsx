@@ -2,6 +2,7 @@ import { Tabs, useGlobalSearchParams } from 'expo-router';
 import { Users, ListChecks, UserRound, Inbox } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../constants/colors';
+import { font, space } from '../../constants/layout';
 import { AnimatedTabIcon } from '../../components/ui/AnimatedTabIcon';
 import { BackButton } from '../../components/ui/BackButton';
 import { CommitBadge } from '../../components/ui/CommitBadge';
@@ -45,14 +46,14 @@ export default function AppLayout() {
           borderTopWidth: 1,
           height: 58 + insets.bottom,
           paddingBottom: insets.bottom,
-          paddingTop: 4,
+          paddingTop: space.xs,
         },
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.textDim,
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '700', letterSpacing: 0.4 },
+        tabBarLabelStyle: { fontSize: font.badge, fontWeight: '700' },
         headerStyle: { backgroundColor: colors.bg },
         headerTintColor: colors.text,
-        headerTitleStyle: { fontWeight: '800', fontSize: 17, letterSpacing: -0.2 },
+        headerTitleStyle: { fontWeight: '800', fontSize: font.heading },
         headerShadowVisible: false,
       }}
     >
@@ -80,7 +81,7 @@ export default function AppLayout() {
         options={{
           title: 'Inbox',
           tabBarBadge: inboxCount || undefined,
-          tabBarBadgeStyle: { backgroundColor: colors.accent, color: colors.onAccent, fontSize: 11, fontWeight: '800' },
+          tabBarBadgeStyle: { backgroundColor: colors.accent, color: colors.onAccent, fontSize: font.badge, fontWeight: '800' },
           headerRight: () => <CommitBadge />,
           tabBarIcon: ({ color, focused }) => (
             <AnimatedTabIcon Icon={Inbox} color={color} focused={focused} />
@@ -98,7 +99,7 @@ export default function AppLayout() {
       />
       <Tabs.Screen name="focus" options={{ href: null, title: 'Just this one', ...backToTasks, ...detailFade(160) }} />
       <Tabs.Screen name="todo/new" options={{ href: null, title: 'New Task', ...backToTasks, ...detailFade(160) }} />
-      <Tabs.Screen name="todo/[id]" options={{ href: null, title: 'Edit Task', ...backToTasks, ...detailFade(160) }} />
+      <Tabs.Screen name="todo/[id]" options={{ href: null, title: 'Edit Task', headerTitleAlign: 'left', ...backToTasks, ...detailFade(160) }} />
       <Tabs.Screen name="todo/friend/[id]" options={{ href: null, title: 'Friend Task', ...backToTasks, ...detailFade(160) }} />
       <Tabs.Screen name="body-double/request" options={{ href: null, title: 'Body Double', headerLeft: () => <BackToTask />, ...detailFade(200) }} />
     </Tabs>

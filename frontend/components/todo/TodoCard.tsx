@@ -1,15 +1,17 @@
 import React, { useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Lock } from 'lucide-react-native';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { colors } from '../../constants/colors';
+import { control, font, icon, radius, space } from '../../constants/layout';
 import { PRIORITIES } from '../../constants/priorities';
 import { Todo } from '../../services/todos.api';
 import { PriorityBadge } from './PriorityBadge';
 import { DateLabels } from './DateLabels';
 import { TagChip } from './TagChip';
+import { Button } from '../ui/Button';
+import { CheckBox } from '../ui/CheckBox';
 import { CompletionButton } from '../completion/CompletionButton';
-
 import { celebrate } from '../completion/Celebration';
 
 interface Props {
@@ -102,7 +104,7 @@ export function TodoCard({
           {showPriority ? <PriorityBadge priority={todo.priority} /> : null}
           <DateLabels todo={todo} />
           {todo.tags.map((tag) => <TagChip key={tag.id} tag={tag} />)}
-          {todo.is_private ? <Lock size={12} color={colors.textDim} strokeWidth={2.4} accessibilityLabel="Private" /> : null}
+          {todo.is_private ? <Lock size={icon.xs} color={colors.textDim} strokeWidth={2.5} accessibilityLabel="Private" /> : null}
           {steps.length > 0 && (nextStep === -1 || !onCompleteStep) ? (
             <Text style={[styles.stepCount, nextStep === -1 && { color: colors.success }]}>
               {nextStep === -1 ? 'All steps done' : `${doneSteps}/${steps.length} steps`}
@@ -111,21 +113,15 @@ export function TodoCard({
         </View>
       </TouchableOpacity>
       {onActionPress && actionTitle ? (
-        <TouchableOpacity
-          accessibilityRole="button"
+        <Button
+          size="sm"
+          variant="secondary"
+          title={actionTitle}
           accessibilityLabel={`${actionTitle}: ${todo.title}`}
-          accessibilityState={{ disabled: !!actionLoading, busy: !!actionLoading }}
-          style={styles.actionChip}
           onPress={onActionPress}
-          disabled={actionLoading}
-          activeOpacity={0.85}
-        >
-          {actionLoading ? (
-            <ActivityIndicator size="small" color={colors.text} />
-          ) : (
-            <Text style={styles.actionChipLabel}>{actionTitle}</Text>
-          )}
-        </TouchableOpacity>
+          loading={actionLoading}
+          style={styles.action}
+        />
       ) : null}
       {dragHandle}
     </View>
@@ -139,7 +135,7 @@ export function TodoCard({
         style={styles.nextStep}
         activeOpacity={0.7}
       >
-        <View style={styles.stepBox} />
+        <CheckBox checked={false} />
         <Text style={styles.stepName} numberOfLines={1}>{steps[nextStep].name}</Text>
         <Text style={styles.stepCount}>{doneSteps}/{steps.length}</Text>
       </TouchableOpacity>
@@ -156,48 +152,29 @@ export function TodoCard({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
-    borderRadius: 12,
-    marginBottom: 8,
+    borderRadius: radius.md,
+    marginBottom: space.sm,
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: colors.border,
   },
   row: { flexDirection: 'row', alignItems: 'center' },
-  content: { flex: 1, minWidth: 0, minHeight: 50, justifyContent: 'center', gap: 4, paddingVertical: 8, paddingRight: 8 },
-  contentReadOnly: { paddingLeft: 12 },
-  title: { color: colors.text, fontSize: 16, lineHeight: 21, fontWeight: '600' },
-  desc: { color: colors.textMuted, fontSize: 13 },
-  meta: { flexDirection: 'row', columnGap: 10, rowGap: 4, alignItems: 'center', flexWrap: 'wrap' },
+  content: { flex: 1, minWidth: 0, minHeight: control.md, justifyContent: 'center', gap: space.xs, paddingVertical: space.sm, paddingRight: space.sm },
+  contentReadOnly: { paddingLeft: space.md },
+  title: { color: colors.text, fontSize: font.title, lineHeight: 21, fontWeight: '600' },
+  desc: { color: colors.textMuted, fontSize: font.label },
+  meta: { flexDirection: 'row', columnGap: space.sm, rowGap: space.xs, alignItems: 'center', flexWrap: 'wrap' },
   nextStep: {
-    minHeight: 40,
+    minHeight: control.sm,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginLeft: 44,
-    paddingRight: 14,
+    gap: space.sm,
+    marginLeft: control.sm,
+    paddingRight: space.md,
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  stepBox: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    borderWidth: 1.5,
-    borderColor: colors.textDim,
-  },
-  stepName: { flex: 1, minWidth: 0, color: colors.text, fontSize: 14 },
-  stepCount: { color: colors.textMuted, fontSize: 12, fontWeight: '700' },
-  actionChip: {
-    minHeight: 44,
-    minWidth: 64,
-    marginRight: 8,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.accentMuted,
-    backgroundColor: colors.surfaceAlt,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionChipLabel: { color: colors.text, fontSize: 13, fontWeight: '700' },
+  stepName: { flex: 1, minWidth: 0, color: colors.text, fontSize: font.body },
+  action: { minWidth: 72, marginRight: space.sm },
+  stepCount: { color: colors.textMuted, fontSize: font.caption, fontWeight: '700' },
 });
