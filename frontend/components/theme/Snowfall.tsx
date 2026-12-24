@@ -76,7 +76,6 @@ export function Snowfall() {
   return (
     <View
       style={styles.overlay}
-      pointerEvents="none"
       accessible={false}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
@@ -92,6 +91,6 @@ export function Snowfall() {
 }
 
 const styles = StyleSheet.create({
-  overlay: { ...StyleSheet.absoluteFillObject, zIndex: 5, overflow: 'hidden' },
+  overlay: { ...StyleSheet.absoluteFillObject, zIndex: 5, overflow: 'hidden', pointerEvents: 'none' },
   flake: { position: 'absolute', top: 0, backgroundColor: '#F1FAFF' },
 });

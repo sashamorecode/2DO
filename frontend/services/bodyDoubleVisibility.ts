@@ -1,4 +1,4 @@
-import type { BodyDoubleSession } from './bodyDouble.api';
+import type { BodyDoubleInvitation, BodyDoubleSession } from './bodyDouble.api';
 import type { Todo } from './todos.api';
 import { getDayKeyInTimeZone } from './todoDates';
 
@@ -16,4 +16,12 @@ export function visibleBodyDoubleSessions(
       ? local : session.todo;
     return todo?.status !== 'completed';
   });
+}
+
+export function pendingInvitations(
+  sessions: BodyDoubleSession[], today: string, userId?: string, timezone?: string
+): Array<{ session: BodyDoubleSession; invitation: BodyDoubleInvitation }> {
+  return visibleBodyDoubleSessions(sessions, today, timezone).flatMap((session) => (session.invitations ?? [])
+    .filter((invitation) => invitation.status === 'pending' && invitation.invitee_id === userId)
+    .map((invitation) => ({ session, invitation })));
 }

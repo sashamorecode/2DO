@@ -13,7 +13,7 @@ interface Props {
 export function FriendCard({ username, onRemove, disabled, loading }: Props) {
   return (
     <View style={styles.card}>
-      <Avatar username={username} />
+      <Avatar username={username} size={34} />
       <Text style={styles.name}>{username}</Text>
       {onRemove && (
         <TouchableOpacity disabled={disabled || loading} accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }} accessibilityRole="button" accessibilityLabel={`Remove ${username} from friends`} onPress={onRemove} style={styles.removeBtn}>
@@ -28,7 +28,8 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderRadius: 12,
-    padding: 14,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 8,

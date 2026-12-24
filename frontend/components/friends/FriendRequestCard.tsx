@@ -50,7 +50,7 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderRadius: 12,
-    padding: 14,
+    padding: 12,
     marginBottom: 8,
     borderWidth: 1,
     borderColor: colors.accent + '55',

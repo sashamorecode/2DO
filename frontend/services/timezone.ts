@@ -70,6 +70,13 @@ export function serializeTodoDateInTimeZone(
   return wallClockDateToUtcInstant(localWallClock, getEffectiveTimeZone(timezone)).toISOString();
 }
 
+/** A do date this many days from today in the profile timezone, without a set time. */
+export function doDateInDays(days: number, timezone?: string | null, now = new Date()): string {
+  const date = parseTodoDateInTimeZone(now.toISOString(), timezone)!;
+  date.setDate(date.getDate() + days);
+  return serializeTodoDateInTimeZone(date, false, 'morning', timezone);
+}
+
 export function hasMeaningfulTodoTime(
   iso: string | null | undefined,
   defaultTime: TodoDefaultTime,

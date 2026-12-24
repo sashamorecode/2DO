@@ -43,9 +43,8 @@ export function ThemedDialog({ title, children, actions, onClose, exiting, onExi
   return (
     <Modal transparent visible animationType="none" onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView
-        style={styles.overlay}
+        style={[styles.overlay, { pointerEvents: exiting ? 'none' : 'auto' }]}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        pointerEvents={exiting ? 'none' : 'auto'}
         accessibilityElementsHidden={exiting}
         importantForAccessibility={exiting ? 'no-hide-descendants' : 'auto'}
       >

@@ -15,9 +15,10 @@ function setup(measure, failCelebration = false, reducedMotion = false) {
     if(name.includes('/useReducedMotion'))return {useReducedMotion:()=>reducedMotion};
     if(name.includes('/Celebration'))return {celebrate:()=>{if(failCelebration)throw Error('overlay unavailable');celebrations++}};
     if(name.includes('/colors'))return {colors:{}};
+    if(name.includes('/priorities'))return {PRIORITIES:{B:{color:'blue'}}};
     return new Proxy({}, {get:(_,key)=>key});
   }});
-  const tree=module.exports.TodoCard({todo:{id:'task-1',title:'Gift',tags:[],steps:[]},onComplete:id=>{assert.equal(id,'task-1');saved++}});
+  const tree=module.exports.TodoCard({todo:{id:'task-1',title:'Gift',priority:'B',tags:[],steps:[]},onComplete:id=>{assert.equal(id,'task-1');saved++}});
   function find(node){if(!node || typeof node!=='object')return; if(node.type==='CompletionButton')return node;for(const c of (node.children || []).flat(Infinity)){const match=find(c);if(match)return match}}
   const button=find(tree);assert.ok(button);
   return {click:button.props.onComplete,flush:()=>{for(const fn of [...timers.values()])fn()},counts:()=>({saved,celebrations})};

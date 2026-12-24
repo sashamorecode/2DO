@@ -1,9 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
+import { View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Slot, useRouter, useSegments } from 'expo-router';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { persistQueryClient } from '@tanstack/react-query-persist-client';
+import { colors } from '../constants/colors';
 import { useAuthStore } from '../store/authStore';
 import { AppDialogHost } from '../components/ui/AppDialogHost';
 import { AppViewport } from '../components/ui/AppViewport';
@@ -62,6 +64,10 @@ function AuthGuard() {
 export default function RootLayout() {
   const loadFromStorage = useAuthStore((s) => s.loadFromStorage);
   const token = useAuthStore((s) => s.token);
+  // The static web export is rendered at build time, without the visitor's
+  // window size, locale, date or account, so its markup can never match theirs.
+  // Export an empty page and render in the browser instead. Always true on native.
+  const inClient = useSyncExternalStore(() => () => {}, () => true, () => false);
 
   useEffect(() => {
     configureGoogleSignIn();
@@ -86,6 +92,8 @@ export default function RootLayout() {
       processSyncQueue();
     }
   }, [token]);
+
+  if (!inClient) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
 
   return (
     <KeyboardProvider>

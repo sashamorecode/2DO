@@ -27,7 +27,6 @@
     "@tanstack/react-query": "^5.100.9",
     "@tanstack/react-query-persist-client": "^5.101.4",
     "axios": "^1.16.0",
-    "date-fns": "^4.1.0",
     "expo": "~54.0.36",
     "expo-constants": "~18.0.13",
     "expo-dynamic-app-icon": "^1.2.0",

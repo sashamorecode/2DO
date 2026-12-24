@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { asyncStoragePersister } from './queryPersister';
 import { useOfflineQueue } from './offlineQueue';
+import { useFocusStore } from '../store/focusStore';
 
 /**
  * App-wide React Query client.
@@ -27,5 +28,6 @@ export const queryClient = new QueryClient({
 export async function resetLocalState(): Promise<void> {
   queryClient.clear();
   useOfflineQueue.getState().clearQueue();
+  useFocusStore.getState().stop();
   await asyncStoragePersister.removeClient();
 }

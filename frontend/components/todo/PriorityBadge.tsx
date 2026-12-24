@@ -27,11 +27,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 2,
     borderRadius: 999,
     borderWidth: 1,
     alignSelf: 'flex-start',
   },
-  label: { flexShrink: 1, minWidth: 0, fontWeight: '800', fontSize: 12 },
-  desc: { fontSize: 11, fontWeight: '500' },
+  label: { flexShrink: 1, minWidth: 0, fontWeight: '800', fontSize: 11 },
 });

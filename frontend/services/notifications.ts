@@ -20,9 +20,8 @@ export function getConfiguredProjectId(): string | undefined {
   return candidates.find((c): c is string => typeof c === 'string' && UUID_RE.test(c));
 }
 
-// Remote Expo push is unavailable in Expo Go and on web.
+// Remote Expo push is unavailable in Expo Go.
 export function isRemotePushConfigured(): boolean {
-  if (Platform.OS === 'web') return false;
   if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return false;
   return getConfiguredProjectId() !== undefined;
 }
@@ -53,16 +52,14 @@ export interface PlannedReminder {
   at: number;
 }
 
-if (Platform.OS !== 'web') {
-  Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: true,
-      shouldSetBadge: false,
-    }),
-  });
-}
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
 
 export function reminderIdentifier(userId: string, todoId: string, kind: ReminderKind): string {
   return `todo-reminder:${userId}:${todoId}:${kind}`;
@@ -110,8 +107,6 @@ export function desiredReminders(todos: Todo[], userId: string, now = Date.now()
 let permissionRequested = false;
 
 async function doEnsureNotificationSetup(): Promise<boolean> {
-  if (Platform.OS === 'web') return false;
-
   try {
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync(REMINDER_CHANNEL_ID, {
@@ -160,7 +155,6 @@ async function settleAll(phase: string, tasks: Promise<unknown>[]): Promise<void
 }
 
 async function doSync(userId: string, todos: Todo[]): Promise<void> {
-  if (Platform.OS === 'web') return;
   try {
     const desired = desiredReminders(todos, userId);
     const ours = (await getUserScheduledNotifications(userId)).filter(
@@ -225,7 +219,6 @@ export function syncTodoReminders(userId: string, todos: Todo[] | undefined): Pr
 }
 
 async function doCancelUserReminders(userId: string): Promise<void> {
-  if (Platform.OS === 'web') return;
   try {
     const ours = await getUserScheduledNotifications(userId);
     await settleAll(
@@ -241,6 +234,46 @@ async function doCancelUserReminders(userId: string): Promise<void> {
 // change just before logout) can never reschedule reminders after cancellation.
 export function cancelUserReminders(userId: string): Promise<void> {
   return enqueue(() => doCancelUserReminders(userId));
+}
+
+function focusIdentifier(userId: string): string {
+  return `todo-focus:${userId}`;
+}
+
+// The same identifier is reused, so extending a session replaces its alert.
+export function scheduleFocusEnd(userId: string, title: string, endsAt: number): Promise<void> {
+  return enqueue(async () => {
+    if (!(await ensureNotificationSetup())) return;
+    try {
+      await Notifications.cancelScheduledNotificationAsync(focusIdentifier(userId));
+      await Notifications.scheduleNotificationAsync({
+        identifier: focusIdentifier(userId),
+        content: {
+          title: "Time's up",
+          body: `Take a breath, then decide what's next for "${title}".`,
+          sound: 'default',
+          data: { namespace: NAMESPACE, userId, kind: 'focus' },
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: new Date(endsAt),
+          channelId: Platform.OS === 'android' ? REMINDER_CHANNEL_ID : undefined,
+        },
+      });
+    } catch (e) {
+      console.warn('[notifications] Failed to schedule focus alert:', safeMessage(e));
+    }
+  });
+}
+
+export function cancelFocusEnd(userId: string): Promise<void> {
+  return enqueue(async () => {
+    try {
+      await Notifications.cancelScheduledNotificationAsync(focusIdentifier(userId));
+    } catch (e) {
+      console.warn('[notifications] Failed to cancel focus alert:', safeMessage(e));
+    }
+  });
 }
 
 export async function presentTestNotification(userId: string): Promise<void> {

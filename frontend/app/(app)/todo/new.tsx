@@ -43,5 +43,5 @@ export default function NewTodoScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { paddingHorizontal: 16, paddingTop: 16 },
+  screen: { paddingHorizontal: 16, paddingTop: 4 },
 });

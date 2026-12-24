@@ -3,7 +3,7 @@ import React, { useRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Users, WifiOff } from 'lucide-react-native';
+import { Timer, Trash2, Users, WifiOff } from 'lucide-react-native';
 import { colors } from '../../../constants/colors';
 import { LoadState } from '../../../components/ui/LoadState';
 import { Screen } from '../../../components/ui/Screen';
@@ -13,6 +13,7 @@ import { hasMeaningfulTodoTime, parseTodoDateInTimeZone } from '../../../service
 import { useAuthStore } from '../../../store/authStore';
 import { useOfflineTodoOps } from '../../../services/todos.api.offline';
 import { useOfflineStore } from '../../../store/offlineStore';
+import { useFocusStore } from '../../../store/focusStore';
 
 export default function EditTodoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -38,6 +39,7 @@ export default function EditTodoScreen() {
   const deleteMutation = useMutation({
     mutationFn: () => deleteTodo(id!),
     onSuccess: () => {
+      useFocusStore.getState().stopFor(id!);
       qc.invalidateQueries({ queryKey: ['todos'] });
       refreshPending();
       router.replace('/(app)');
@@ -96,23 +98,36 @@ export default function EditTodoScreen() {
 
   return (
     <Screen style={styles.screen}>
-      <View style={styles.header}>
-        {!isOnline ? (
-          <View style={styles.offlineBanner}>
-            <WifiOff size={14} color={colors.warning} strokeWidth={2.2} />
-            <Text style={styles.offlineBannerText}>Offline — changes will sync when reconnected</Text>
-          </View>
+      {!isOnline ? (
+        <View style={styles.offlineRow}>
+          <WifiOff size={14} color={colors.warning} strokeWidth={2.2} />
+          <Text style={styles.offlineText}>Offline — changes will sync when reconnected</Text>
+        </View>
+      ) : null}
+      <View style={styles.actions}>
+        {todo.status === 'pending' ? (
+          <>
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={() => router.push({ pathname: '/(app)/focus', params: { todoId: id } })}
+              style={[styles.action, styles.focusAction]}
+            >
+              <Timer size={16} color={colors.accent} strokeWidth={2.4} />
+              <Text style={[styles.actionText, { color: colors.accent }]}>Focus</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Request body double"
+              onPress={() => router.push(`/(app)/body-double/request?todoId=${id}`)}
+              style={styles.action}
+            >
+              <Users size={16} color={colors.accentLight} strokeWidth={2.2} />
+              <Text style={styles.actionText}>Body double</Text>
+            </TouchableOpacity>
+          </>
         ) : null}
-        <TouchableOpacity
-          accessibilityRole="button"
-          onPress={() => router.push(`/(app)/body-double/request?todoId=${id}`)}
-          style={styles.bdBtn}
-        >
-          <Users size={16} color={colors.accentLight} strokeWidth={2.2} />
-          <Text style={styles.bdText}>Request Body Double</Text>
-        </TouchableOpacity>
-        <TouchableOpacity accessibilityRole="button" onPress={confirmDelete} style={styles.deleteBtn}>
-          <Text style={styles.deleteText}>Delete task</Text>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Delete task" onPress={confirmDelete} style={styles.deleteBtn}>
+          <Trash2 size={18} color={colors.error} strokeWidth={2.2} />
         </TouchableOpacity>
       </View>
       <TodoForm
@@ -140,47 +155,23 @@ export default function EditTodoScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { paddingHorizontal: 16, paddingTop: 12 },
+  screen: { paddingHorizontal: 16, paddingTop: 4 },
   centered: { justifyContent: 'center', alignItems: 'center', flex: 1 },
-  header: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', marginBottom: 12, gap: 8, flexWrap: 'wrap' },
-  offlineBanner: {
+  offlineRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
+  offlineText: { flex: 1, color: colors.warning, fontSize: 12, fontWeight: '700' },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
+  action: {
+    minHeight: 44,
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: colors.warning + '22',
+    paddingHorizontal: 14,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: colors.warning + '44',
-    marginRight: 'auto',
+    borderColor: colors.border,
   },
-  offlineBannerText: {
-    color: colors.warning,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  bdBtn: {
-    minHeight: 44,
-    maxWidth: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: colors.accent + '22',
-    borderWidth: 1,
-    borderColor: colors.accent + '44',
-  },
-  bdText: { flexShrink: 1, color: colors.accentLight, fontWeight: '700', fontSize: 13 },
-  deleteBtn: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: colors.error + '22',
-  },
-  deleteText: { color: colors.error, fontWeight: '700', fontSize: 13 },
+  focusAction: { borderColor: colors.accent + '66', backgroundColor: colors.accent + '1A' },
+  actionText: { flexShrink: 1, color: colors.accentLight, fontWeight: '700', fontSize: 14 },
+  deleteBtn: { width: 44, height: 44, marginLeft: 'auto', alignItems: 'center', justifyContent: 'center' },
 });

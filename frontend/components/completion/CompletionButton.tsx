@@ -15,9 +15,10 @@ interface Props {
   size?: number;
   disabled?: boolean;
   accessibilityLabel?: string;
+  color?: string;
 }
 
-export function CompletionButton({ onComplete, disabled, size = 24, accessibilityLabel = 'Complete task' }: Props) {
+export function CompletionButton({ onComplete, disabled, size = 24, accessibilityLabel = 'Complete task', color = colors.textDim }: Props) {
   const reducedMotion = useReducedMotion();
   const scale = useSharedValue(1);
 
@@ -41,7 +42,7 @@ export function CompletionButton({ onComplete, disabled, size = 24, accessibilit
       <Animated.View
         style={[
           styles.circle,
-          { width: size, height: size, borderRadius: 7 },
+          { width: size, height: size, borderRadius: 7, borderColor: color },
           animatedStyle,
         ]}
       >
@@ -54,8 +55,7 @@ const styles = StyleSheet.create({
   target: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   circle: {
     backgroundColor: colors.bg,
-    borderWidth: 1.5,
-    borderColor: colors.textDim,
+    borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },

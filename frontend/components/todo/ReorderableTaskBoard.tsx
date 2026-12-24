@@ -54,10 +54,12 @@ interface Props {
   onComplete: (id: string) => void;
   onPress: (todo: Todo) => void;
   onReorder: (ids: string[]) => void;
+  onCompleteStep?: (todo: Todo, index: number) => void;
+  header?: React.ReactNode;
   empty: React.ReactNode;
 }
 
-export function ReorderableTaskBoard({ groups, loading, onRefresh, onComplete, onPress, onReorder, empty }: Props) {
+export function ReorderableTaskBoard({ groups, loading, onRefresh, onComplete, onPress, onReorder, onCompleteStep, header, empty }: Props) {
   const scroll = useRef<ScrollView>(null);
   const viewportRef = useRef<View>(null);
   const heights = useRef(new Map<string, number>());
@@ -172,13 +174,14 @@ export function ReorderableTaskBoard({ groups, loading, onRefresh, onComplete, o
           <RefreshControl enabled={!drag} refreshing={loading} onRefresh={() => { if (!current.current) onRefresh(); }} tintColor={colors.accent} />
         }
       >
+        {header}
         <LayoutAnimationConfig skipEntering>
           {groups.map((source, groupIndex) => {
             const group = drop?.priority === source.priority && source.data.map((todo) => todo.id).join() === drop.before
               ? { ...source, data: moveTask(source.data, drop.from, drop.to) } : source;
             return (
               <Fragment key={group.priority}>
-                <Animated.View testID={`task-group-${group.priority}`} layout={reflow} exiting={completionExit} style={[styles.header, { marginTop: groupIndex === 0 ? 4 : 16 }]}>
+                <Animated.View testID={`task-group-${group.priority}`} layout={reflow} exiting={completionExit} style={[styles.header, { marginTop: groupIndex === 0 ? 4 : 10 }]}>
                   <Text style={[styles.title, { color: group.meta.color }]}>{group.meta.label}</Text>
                   <Animated.Text key={group.data.length} entering={countEnter} style={styles.count}>{group.data.length}</Animated.Text>
                 </Animated.View>
@@ -210,6 +213,7 @@ export function ReorderableTaskBoard({ groups, loading, onRefresh, onComplete, o
                           onComplete(id);
                         }}
                         onPress={(item) => { if (!current.current) onPress(item); }}
+                        onCompleteStep={onCompleteStep}
                         dragHandle={group.data.length > 1 ? (
                           <DragHandle
                             title={todo.title}
@@ -356,18 +360,18 @@ function DragHandle(props: {
         if (event.nativeEvent.actionName === 'decrement') props.onStep(-1);
       }}
     >
-      <GripVertical size={20} color={colors.textDim} />
+      <GripVertical size={18} color={colors.textDim} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   scroll: { flex: 1, minHeight: 0 },
-  list: { paddingHorizontal: 16, paddingBottom: 36 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+  list: { paddingHorizontal: 16, paddingBottom: 72 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
   title: { fontSize: 13, fontWeight: '700', letterSpacing: 0.2 },
   count: { color: colors.textDim, fontSize: 12, fontWeight: '700' },
   raised: { zIndex: 2 },
-  dragging: { elevation: 8, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 8 },
-  handle: { width: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  dragging: { boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25)' },
+  handle: { width: 40, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
 });

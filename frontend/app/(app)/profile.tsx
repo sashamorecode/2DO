@@ -1,10 +1,12 @@
 import { AppDialog } from '../../services/appDialog';
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Platform } from 'react-native';
+import { View, Text, StyleSheet, Platform, TouchableOpacity } from 'react-native';
 import { useForm, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Pencil } from 'lucide-react-native';
 import { colors } from '../../constants/colors';
+import { Avatar } from '../../components/ui/Avatar';
 import { Screen } from '../../components/ui/Screen';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
@@ -79,13 +81,8 @@ export default function ProfileScreen() {
   return (
     <Screen>
       <KeyboardAwareScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.label}>Email</Text>
-        <Text style={styles.value}>{user?.email ?? ''}</Text>
-
-        <View style={{ height: 24 }} />
-
         {editing ? (
-          <>
+          <View style={{ gap: 8 }}>
             <Controller
               control={control}
               name="username"
@@ -100,42 +97,40 @@ export default function ProfileScreen() {
               )}
             />
             <Button title="Save" onPress={handleSubmit(onSave)} loading={isSubmitting} />
-            <View style={{ height: 8 }} />
             <Button title="Cancel" variant="secondary" onPress={onCancel} />
-          </>
+          </View>
         ) : (
-          <>
-            <Text style={styles.label}>Username</Text>
-            <Text style={styles.value}>{user?.username ?? '—'}</Text>
-            <View style={{ height: 16 }} />
-            <Button title="Edit Username" variant="secondary" onPress={() => setEditing(true)} />
-          </>
+          <View style={styles.identity}>
+            <Avatar username={user?.username ?? '?'} size={48} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.name}>{user?.username ?? '—'}</Text>
+              <Text style={styles.email}>{user?.email ?? ''}</Text>
+            </View>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Edit username" onPress={() => setEditing(true)} style={styles.edit}>
+              <Pencil size={18} color={colors.accentLight} strokeWidth={2.2} />
+            </TouchableOpacity>
+          </View>
         )}
 
         {Platform.OS !== 'web' && (
-          <>
-            <View style={{ height: 32 }} />
-            <Text style={styles.label}>Notifications</Text>
-            <Button
-              title="Send test notification"
-              variant="secondary"
-              onPress={async () => {
-                if (!user?.id) {
-                  AppDialog.alert('Not signed in', 'Sign in before sending a test notification.');
-                  return;
-                }
-                try {
-                  await presentTestNotification(user.id);
-                  AppDialog.alert('Test scheduled', 'A test notification will appear in about 3 seconds.');
-                } catch (e) {
-                  AppDialog.alert('Test failed', String((e as Error)?.message ?? e));
-                }
-              }}
-            />
-          </>
+          <Button
+            title="Send test notification"
+            variant="secondary"
+            onPress={async () => {
+              if (!user?.id) {
+                AppDialog.alert('Not signed in', 'Sign in before sending a test notification.');
+                return;
+              }
+              try {
+                await presentTestNotification(user.id);
+                AppDialog.alert('Test scheduled', 'A test notification will appear in about 3 seconds.');
+              } catch (e) {
+                AppDialog.alert('Test failed', String((e as Error)?.message ?? e));
+              }
+            }}
+          />
         )}
 
-        <View style={{ height: 48 }} />
         <Button title="Log Out" variant="danger" onPress={onLogout} />
       </KeyboardAwareScrollView>
     </Screen>
@@ -143,7 +138,9 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 24 },
-  label: { color: colors.textMuted, fontSize: 13, marginBottom: 4, textTransform: 'uppercase', letterSpacing: 1 },
-  value: { color: colors.text, fontSize: 18, fontWeight: '600' },
+  container: { paddingHorizontal: 16, paddingTop: 4, gap: 16 },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  name: { color: colors.text, fontSize: 18, fontWeight: '700' },
+  email: { color: colors.textMuted, fontSize: 14 },
+  edit: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

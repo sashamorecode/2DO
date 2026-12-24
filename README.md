@@ -178,6 +178,12 @@ Ordering is cached and queued offline, then saved through `/sync`. Calendar
 continues to sort by date. The backend adds the nullable `sort_order` column
 through its existing startup migration.
 
+Today includes tasks whose date has passed, so nothing late drops out of view.
+"Start with" and the focus screen share one ranking, `rankForFocus` in
+`frontend/services/focus.ts`: due or late first, then planned for today, then
+due tomorrow. "Not today" moves the do date to tomorrow, which puts the task
+last. The focus timer lives on the device and is not synced.
+
 `AppViewport` owns keyboard avoidance above navigation. Input screens should
 use the shared `KeyboardAwareScrollView`, which reveals focus inside its
 measured bounds without adding keyboard height again. This applies to task

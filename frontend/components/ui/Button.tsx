@@ -53,7 +53,7 @@ export function Button({ title, onPress, variant = 'primary', loading, disabled,
       {loading ? (
         <ActivityIndicator color={v.text} size="small" />
       ) : (
-        <Text style={[styles.label, { color: v.text }]}>{title}</Text>
+        <Text numberOfLines={2} style={[styles.label, { color: v.text }]}>{title}</Text>
       )}
     </TouchableOpacity>
   );
@@ -62,12 +62,12 @@ export function Button({ title, onPress, variant = 'primary', loading, disabled,
 const styles = StyleSheet.create({
   btn: {
     minHeight: 48,
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
   },
-  label: { fontWeight: '700', fontSize: 16, letterSpacing: 0.2 },
+  label: { fontWeight: '700', fontSize: 15, letterSpacing: 0.2, textAlign: 'center' },
 });

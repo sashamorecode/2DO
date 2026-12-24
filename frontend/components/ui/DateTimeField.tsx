@@ -1,19 +1,22 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, TouchableOpacity, Switch, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { AppDialog, useDialogStore } from '../../services/appDialog';
 import { Calendar as CalendarIcon, Clock as ClockIcon, X } from 'lucide-react-native';
 import { colors } from '../../constants/colors';
+import { Chip } from './Chip';
 
 interface Props {
   label: string;
   disabled?: boolean;
   date: Date | null | undefined;
   hasTime: boolean;
-  onDate: (d: Date | null) => void;
+  onDate: (d: Date) => void;
   onHasTime: (b: boolean) => void;
+  // Leave out when a date is required, so no clear button is offered.
+  onClear?: () => void;
 }
 
-export function DateTimeField({ label, disabled, date, hasTime, onDate, onHasTime }: Props) {
+export function DateTimeField({ label, disabled, date, hasTime, onDate, onHasTime, onClear }: Props) {
   const dialogId = useRef<number | null>(null);
   const disabledRef = useRef(disabled);
   disabledRef.current = disabled;
@@ -37,118 +40,99 @@ export function DateTimeField({ label, disabled, date, hasTime, onDate, onHasTim
     });
   };
 
-  const dateLabel = date
-    ? date.toLocaleDateString(undefined, {
-        weekday: 'short',
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      })
-    : 'Pick a date…';
-  const timeLabel =
-    date && hasTime
-      ? date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-      : 'No time set';
+  function pickDay(daysAhead: number) {
+    const day = new Date();
+    day.setDate(day.getDate() + daysAhead);
+    onDate(day);
+  }
+
+  const dateLabel = date?.toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    ...(date.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }),
+  });
+  const timeLabel = date?.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
   return (
     <View style={styles.container}>
       <Text style={styles.label}>{label}</Text>
-      <View style={styles.dateRow}>
-        <TouchableOpacity disabled={disabled} accessibilityRole="button" accessibilityLabel={`${label}: ${dateLabel}`} style={styles.dateBtn} onPress={() => openPicker('date')}>
-          <CalendarIcon size={16} color={date ? colors.accentLight : colors.textDim} strokeWidth={2.2} />
-          <Text style={date ? styles.dateText : styles.datePlaceholder}>{dateLabel}</Text>
-        </TouchableOpacity>
-        {date && (
-          <TouchableOpacity
-            disabled={disabled}
-            onPress={() => {
-              onDate(null);
-              onHasTime(false);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={`Clear ${label.toLowerCase()}`}
-            style={styles.clearBtn}
-          >
-            <X size={16} color={colors.error} strokeWidth={2.4} />
-          </TouchableOpacity>
+      <View style={styles.choices}>
+        {!date ? (
+          <>
+            <Chip disabled={disabled} label="Today" accessibilityLabel={`${label}: today`} onPress={() => pickDay(0)} />
+            <Chip disabled={disabled} label="Tomorrow" accessibilityLabel={`${label}: tomorrow`} onPress={() => pickDay(1)} />
+            <Chip disabled={disabled} label="Pick…" accessibilityLabel={`${label}: pick a date`} onPress={() => openPicker('date')} />
+          </>
+        ) : (
+          <>
+            <Value
+              Icon={CalendarIcon}
+              text={dateLabel!}
+              accessibilityLabel={`${label}: ${dateLabel}`}
+              clearLabel={`Clear ${label.toLowerCase()}`}
+              disabled={disabled}
+              onPress={() => openPicker('date')}
+              onClear={onClear}
+            />
+            {hasTime ? (
+              <Value
+                Icon={ClockIcon}
+                text={timeLabel!}
+                accessibilityLabel={`${label} time: ${timeLabel}`}
+                clearLabel={`Clear ${label.toLowerCase()} time`}
+                disabled={disabled}
+                onPress={() => openPicker('time')}
+                onClear={() => onHasTime(false)}
+              />
+            ) : (
+              <Chip disabled={disabled} label="+ Time" accessibilityLabel={`Add time to ${label.toLowerCase()}`} onPress={() => openPicker('time')} />
+            )}
+          </>
         )}
       </View>
+    </View>
+  );
+}
 
-      {date && (
-        <View style={styles.timeRow}>
-          <Text style={styles.timeLabel}>Add time</Text>
-          <Switch
-            disabled={disabled}
-            accessibilityLabel={`Add time to ${label.toLowerCase()}`}
-            value={hasTime}
-            onValueChange={(b) => {
-              if (b) openPicker('time');
-              else onHasTime(false);
-            }}
-            trackColor={{ false: colors.border, true: colors.accent }}
-          />
-          {hasTime && (
-            <TouchableOpacity disabled={disabled} accessibilityRole="button" accessibilityLabel={`${label} time: ${timeLabel}`} style={styles.timeBtn} onPress={() => openPicker('time')}>
-              <ClockIcon size={14} color={colors.accentLight} strokeWidth={2.2} />
-              <Text style={styles.dateText}>{timeLabel}</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-      )}
-
-
+function Value({ Icon, text, accessibilityLabel, clearLabel, disabled, onPress, onClear }: {
+  Icon: typeof CalendarIcon;
+  text: string;
+  accessibilityLabel: string;
+  clearLabel: string;
+  disabled?: boolean;
+  onPress: () => void;
+  onClear?: () => void;
+}) {
+  return (
+    <View style={styles.value}>
+      <TouchableOpacity disabled={disabled} accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={[styles.valueMain, !onClear && { paddingRight: 12 }]} onPress={onPress}>
+        <Icon size={14} color={colors.accentLight} strokeWidth={2.2} />
+        <Text style={styles.valueText}>{text}</Text>
+      </TouchableOpacity>
+      {onClear ? (
+        <TouchableOpacity disabled={disabled} accessibilityRole="button" accessibilityLabel={clearLabel} style={styles.clear} onPress={onClear}>
+          <X size={14} color={colors.textMuted} strokeWidth={2.4} />
+        </TouchableOpacity>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { marginBottom: 18 },
-  label: { color: colors.textMuted, fontSize: 13, fontWeight: '600', marginBottom: 8 },
-  dateRow: { flexDirection: 'row', gap: 8 },
-  dateBtn: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderWidth: 1.5,
-    borderColor: colors.border,
+  container: { flexDirection: 'row', alignItems: 'center', marginBottom: 10, gap: 8 },
+  label: { width: 72, color: colors.textMuted, fontSize: 13, fontWeight: '600' },
+  choices: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  value: {
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-  },
-  dateText: { color: colors.text, fontSize: 15, flex: 1, minWidth: 0 },
-  datePlaceholder: { color: colors.textMuted, fontSize: 15, flex: 1, minWidth: 0 },
-  clearBtn: {
-    minHeight: 44,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.accentMuted,
     backgroundColor: colors.surface,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: colors.border,
   },
-  timeRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    marginTop: 8,
-    gap: 12,
-  },
-  timeLabel: { color: colors.textMuted, fontSize: 13 },
-  timeBtn: {
-    flexGrow: 1,
-    flexBasis: '100%',
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-  },
+  valueMain: { flexShrink: 1, minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 12, paddingRight: 2 },
+  valueText: { flexShrink: 1, color: colors.text, fontSize: 14, fontWeight: '600' },
+  clear: { width: 36, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
 });

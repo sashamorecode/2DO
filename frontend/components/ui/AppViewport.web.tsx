@@ -1,9 +1,12 @@
 import { PropsWithChildren, useLayoutEffect, useState } from 'react';
+import { usePathname } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { colors } from '../../constants/colors';
 import { Snowfall } from '../theme/Snowfall';
 
 export function AppViewport({ children }: PropsWithChildren) {
+  // Drifting snow competes for attention, so it stops while someone is focusing.
+  const snowing = usePathname() !== '/focus';
   const [viewport, setViewport] = useState<{ height: number; top: number }>();
 
   useLayoutEffect(() => {
@@ -33,7 +36,7 @@ export function AppViewport({ children }: PropsWithChildren) {
         flexBasis: 'auto',
       }]}>
         {children}
-        <Snowfall />
+        {snowing ? <Snowfall /> : null}
       </View>
     </View>
   );

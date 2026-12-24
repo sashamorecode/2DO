@@ -55,8 +55,8 @@ export function FriendSearch({ onSendRequest, disabled }: Props) {
   return (
     <View>
       <Input
-        label="Find a friend"
-        placeholder="Search by username…"
+        accessibilityLabel="Find a friend"
+        placeholder="Add a friend by username…"
         autoCapitalize="none"
         autoCorrect={false}
         editable={!disabled}

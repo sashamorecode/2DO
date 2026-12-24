@@ -16,11 +16,12 @@ import { Check } from 'lucide-react-native';
 import { colors } from '../../../constants/colors';
 import { Input } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Button';
+import { LoadState } from '../../../components/ui/LoadState';
 import { Screen } from '../../../components/ui/Screen';
 import { DateTimeField } from '../../../components/ui/DateTimeField';
 import { KeyboardAwareScrollView } from '../../../components/ui/KeyboardAwareScrollView';
 import { friendsApi } from '../../../services/friends.api';
-import { todosApi } from '../../../services/todos.api';
+import { todosApi, Todo } from '../../../services/todos.api';
 import { bodyDoubleApi } from '../../../services/bodyDouble.api';
 import { serializeTodoDateInTimeZone, parseTodoDateInTimeZone, hasMeaningfulTodoTime } from '../../../services/timezone';
 import { useAuthStore } from '../../../store/authStore';
@@ -36,15 +37,29 @@ type FormData = z.input<typeof schema>;
 
 export default function BodyDoubleRequestScreen() {
   const { todoId } = useLocalSearchParams<{ todoId: string }>();
-  const router = useRouter();
-  const qc = useQueryClient();
-  const timezone = useAuthStore((s) => s.user?.timezone);
-
-  const { data: todo } = useQuery({
+  const { data: todo, isLoading } = useQuery({
     queryKey: ['todo', todoId],
     queryFn: () => todosApi.get(todoId!),
     enabled: !!todoId,
   });
+
+  if (!todoId) {
+    return (
+      <Screen style={styles.screen}>
+        <Text style={styles.emptyText}>No task specified.</Text>
+      </Screen>
+    );
+  }
+  if (isLoading) return <Screen><LoadState loading title="Loading task…" /></Screen>;
+  // This screen stays mounted between visits. The key gives each task its own
+  // friends, date and message instead of the previous task's.
+  return <RequestForm key={todoId} todoId={todoId} todo={todo} />;
+}
+
+function RequestForm({ todoId, todo }: { todoId: string; todo?: Todo }) {
+  const router = useRouter();
+  const qc = useQueryClient();
+  const timezone = useAuthStore((s) => s.user?.timezone);
 
   const { data: friends = [], isLoading: friendsLoading } = useQuery({
     queryKey: ['friends'],
@@ -116,14 +131,6 @@ export default function BodyDoubleRequestScreen() {
     parseTodoDateInTimeZone(todo.planned_at, timezone)?.toDateString() !==
       scheduledAt.toDateString();
 
-  if (!todoId) {
-    return (
-      <Screen style={styles.screen}>
-        <Text style={styles.emptyText}>No task specified.</Text>
-      </Screen>
-    );
-  }
-
   return (
     <Screen style={styles.screen}>
       <KeyboardAwareScrollView style={styles.container}>
@@ -134,12 +141,12 @@ export default function BodyDoubleRequestScreen() {
           </View>
         )}
 
-        <Text style={styles.label}>Select Friends</Text>
+        <Text style={styles.label}>Who</Text>
         {friendsLoading ? (
           <ActivityIndicator size="small" color={colors.accent} />
         ) : friends.length === 0 ? (
           <Text style={styles.emptyText}>
-            No friends yet. Add friends from the Friends tab first.
+            No friends yet. Add friends from the Social tab first.
           </Text>
         ) : (
           <View style={styles.friendsList}>
@@ -148,6 +155,8 @@ export default function BodyDoubleRequestScreen() {
               return (
                 <TouchableOpacity
                   key={f.user.id}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: selected }}
                   style={[styles.friendChip, selected && styles.friendChipSelected]}
                   onPress={() => toggleFriend(f.user.id)}
                 >
@@ -167,10 +176,10 @@ export default function BodyDoubleRequestScreen() {
         )}
 
         <DateTimeField
-          label="Session Date & Time"
+          label="When"
           date={scheduledAt}
           hasTime={scheduledHasTime}
-          onDate={(d) => { if (d) setValue('scheduledAt', d); }}
+          onDate={(d) => setValue('scheduledAt', d)}
           onHasTime={(b) => setValue('scheduledHasTime', b)}
         />
 
@@ -210,20 +219,20 @@ export default function BodyDoubleRequestScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { paddingHorizontal: 16, paddingTop: 12 },
+  screen: { paddingHorizontal: 16, paddingTop: 4 },
   container: { flex: 1 },
   taskRef: {
     backgroundColor: colors.surface,
     borderRadius: 12,
-    padding: 14,
-    marginBottom: 20,
+    padding: 12,
+    marginBottom: 14,
     borderWidth: 1,
     borderColor: colors.border,
   },
   taskRefLabel: { color: colors.textMuted, fontSize: 12, fontWeight: '600', marginBottom: 4 },
   taskRefTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
   label: { color: colors.textMuted, fontSize: 13, fontWeight: '600', marginBottom: 8 },
-  friendsList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 20 },
+  friendsList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
   friendChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -260,8 +269,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.warning + '18',
     borderRadius: 8,
     padding: 10,
-    marginTop: -10,
-    marginBottom: 18,
+    marginBottom: 12,
     borderLeftWidth: 3,
     borderLeftColor: colors.warning,
   },

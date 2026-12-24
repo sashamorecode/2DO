@@ -8,7 +8,7 @@ interface Props {
   taskTitle?: string;
   message?: string;
   scheduledAt: string;
-  loading?: boolean;
+  disabled?: boolean;
   onAccept: () => void;
   onMaybe: () => void;
   onDecline: () => void;
@@ -19,7 +19,7 @@ export function BodyDoubleInvitationCard({
   taskTitle,
   message,
   scheduledAt,
-  loading,
+  disabled,
   onAccept,
   onMaybe,
   onDecline,
@@ -45,21 +45,27 @@ export function BodyDoubleInvitationCard({
         <TouchableOpacity
           style={[styles.btn, styles.acceptBtn]}
           onPress={onAccept}
-          disabled={loading}
+          disabled={disabled}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !!disabled }}
         >
           <Text style={styles.acceptText}>Accept</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.btn, styles.maybeBtn]}
           onPress={onMaybe}
-          disabled={loading}
+          disabled={disabled}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !!disabled }}
         >
           <Text style={styles.maybeText}>Maybe</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.btn, styles.declineBtn]}
           onPress={onDecline}
-          disabled={loading}
+          disabled={disabled}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !!disabled }}
         >
           <Text style={styles.declineText}>Can't Come</Text>
         </TouchableOpacity>
@@ -71,8 +77,8 @@ export function BodyDoubleInvitationCard({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
-    borderRadius: 14,
-    padding: 14,
+    borderRadius: 12,
+    padding: 12,
     marginBottom: 10,
     borderWidth: 1,
     borderColor: colors.accent + '55',
@@ -98,10 +104,11 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 8 },
   btn: {
     flex: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    minHeight: 44,
+    paddingHorizontal: 8,
     borderRadius: 8,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   acceptBtn: {
     backgroundColor: colors.success + '22',

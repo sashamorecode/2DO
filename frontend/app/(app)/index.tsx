@@ -3,7 +3,7 @@ import { disclosureEnter, disclosureExit, easeOut, gentleEnter, gentleExit, gent
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { completionLayout, completionExit, completionEnter, countEnter } from '../../components/completion/CompletionLayout';
 import { AppDialog } from '../../services/appDialog';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -20,7 +20,6 @@ import {
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import {
-  Plus,
   PartyPopper,
   Users as UsersIcon,
   CalendarDays,
@@ -33,9 +32,13 @@ import { colors } from '../../constants/colors';
 import { ChristmasArtwork } from '../../components/theme/ChristmasArtwork';
 import { LoadState } from '../../components/ui/LoadState';
 import { Button } from '../../components/ui/Button';
+import { Chip } from '../../components/ui/Chip';
+import { Avatar } from '../../components/ui/Avatar';
 import { Screen } from '../../components/ui/Screen';
 import { TodoCard } from '../../components/todo/TodoCard';
 import { FinishedRow } from '../../components/todo/FinishedRow';
+import { FocusBanner } from '../../components/todo/FocusBanner';
+import { QuickAdd, QuickTask } from '../../components/todo/QuickAdd';
 import { todosApi, Todo } from '../../services/todos.api';
 import { feedApi, FriendFeedItem } from '../../services/feed.api';
 import { tagsApi, Tag } from '../../services/tags.api';
@@ -43,12 +46,14 @@ import { BodyDoubleSession } from '../../services/bodyDouble.api';
 import { useAuthStore } from '../../store/authStore';
 import { PRIORITIES, PRIORITY_ORDER } from '../../constants/priorities';
 import { SessionCard } from '../../components/bodyDouble/SessionCard';
-import { formatDateTimeInTimeZone } from '../../services/timezone';
+import { doDateInDays, formatDateTimeInTimeZone } from '../../services/timezone';
 import { useOfflineStore } from '../../store/offlineStore';
 import { useOfflineTodoOps } from '../../services/todos.api.offline';
 import { sortTodoGroup } from '../../services/todoOrder';
 import { ReorderableTaskBoard } from '../../components/todo/ReorderableTaskBoard';
-import { isTodoOnDay } from '../../services/todoDates';
+import { countDoneOn, isTodoForToday } from '../../services/todoDates';
+import { rankForFocus } from '../../services/focus';
+import { useFocusStore } from '../../store/focusStore';
 import { useTodayKey } from '../../hooks/useTodayKey';
 import { useBodyDoubleSessions } from '../../hooks/useBodyDoubleSessions';
 
@@ -76,8 +81,8 @@ interface CalendarSection {
 
 export default function TasksScreen() {
   const reduced = useReducedMotion();
-  const { width, height, fontScale } = useWindowDimensions();
-  const compactHeader = width < 380 || height < 700 || fontScale > 1.2;
+  const { width, fontScale } = useWindowDimensions();
+  const showArtwork = width >= 380 && fontScale <= 1.2;
   const queryClient = useQueryClient();
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
@@ -91,9 +96,15 @@ export default function TasksScreen() {
   const offlineOps = useOfflineTodoOps(queryClient, user?.id ?? '');
 
   const taskHeadingRef = useRef<View>(null);
-  const [actionMessage, setActionMessage] = useState('');
-  function announceTaskAction(message: string) {
-    setActionMessage(message);
+  const [notice, setNotice] = useState<{ message: string; undoId?: string } | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 7000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  // The row the user acted on is gone, so move screen reader focus somewhere stable.
+  function announceTaskAction(message: string, undoId?: string) {
+    setNotice({ message, undoId });
     requestAnimationFrame(() => {
       if (Platform.OS === 'web') {
         (taskHeadingRef.current as unknown as { focus?: () => void })?.focus?.();
@@ -126,7 +137,8 @@ export default function TasksScreen() {
   const myDoneQuery = useQuery({
     queryKey: ['todos', 'completed'],
     queryFn: () => todosApi.list({ status: 'completed' }),
-    enabled: primaryTab === 'mine' && secondaryTab === 'done',
+    // Also feeds the count of what got done today.
+    enabled: primaryTab === 'mine',
   });
 
   const friendsPendingQuery = useQuery({
@@ -150,7 +162,8 @@ export default function TasksScreen() {
       const todo = queryClient.getQueryData<Todo[]>(['todos', 'pending'])?.find((item) => item.id === id);
       const sync = offlineOps.completeTodo(id);
       // The local cache changes synchronously, before synchronization finishes.
-      if (todo) announceTaskAction(`Completed ${todo.title}. Find it in Done.`);
+      if (todo) announceTaskAction(`Completed ${todo.title}`, id);
+      useFocusStore.getState().stopFor(id);
       return sync;
     },
     onError: () => AppDialog.alert("Couldn't complete task", 'Please refresh the list and try again.'),
@@ -165,6 +178,40 @@ export default function TasksScreen() {
     },
     onError: () => AppDialog.alert("Couldn't reactivate task", 'Please refresh the list and try again.'),
   });
+
+  const stepMutation = useMutation({
+    mutationFn: ({ todo, index }: { todo: Todo; index: number }) => offlineOps.patchTodo(todo.id, (current) => ({
+      steps: current.steps?.map((step, position) => position === index ? { ...step, completed: true } : step),
+    })),
+    onError: () => AppDialog.alert("Couldn't save that step", 'Please refresh the list and try again.'),
+  });
+
+  function saveQuickTask({ title, priority, day }: QuickTask) {
+    return offlineOps.createTodo({
+      title,
+      priority,
+      planned_at: day ? doDateInDays(day === 'today' ? 0 : 1, timezone) : null,
+    });
+  }
+
+  // Stays on the field so several thoughts can be saved in a row.
+  function addQuickTask(task: QuickTask) {
+    setNotice({ message: `Added ${task.title}` });
+    void saveQuickTask(task).catch(() => AppDialog.alert("Couldn't add task", `"${task.title}" was not saved. Please try again.`));
+  }
+
+  async function openQuickTaskDetails(task: QuickTask | null) {
+    if (!task) {
+      router.push('/(app)/todo/new');
+      return;
+    }
+    try {
+      const created = await saveQuickTask(task);
+      router.push(`/(app)/todo/${created.id}`);
+    } catch {
+      AppDialog.alert("Couldn't add task", `"${task.title}" was not saved. Please try again.`);
+    }
+  }
 
   const pokeMutation = useMutation({
     mutationFn: ({ todoId }: PokeTaskInput) => todosApi.poke(todoId),
@@ -203,7 +250,7 @@ export default function TasksScreen() {
 
   const myVisiblePending = useMemo(
     () => secondaryTab === 'today'
-      ? myPendingFiltered.filter((todo) => isTodoOnDay(todo, todayKey, timezone))
+      ? myPendingFiltered.filter((todo) => isTodoForToday(todo, todayKey, timezone))
       : myPendingFiltered,
     [myPendingFiltered, secondaryTab, todayKey, timezone]
   );
@@ -218,10 +265,14 @@ export default function TasksScreen() {
     [myVisiblePending]
   );
 
+  // Suggest from everything, not the filtered view: this is about what matters next.
+  const suggestion = useMemo(() => rankForFocus(myPending, todayKey, timezone)[0], [myPending, todayKey, timezone]);
+  const doneToday = useMemo(() => countDoneOn(myDone, todayKey, timezone), [myDone, todayKey, timezone]);
+
   const friendsActiveGroups = useMemo(
     () => friendsPending
       .map((entry) => secondaryTab === 'today'
-        ? { ...entry, todos: entry.todos.filter((todo) => isTodoOnDay(todo, todayKey, timezone)) }
+        ? { ...entry, todos: entry.todos.filter((todo) => isTodoForToday(todo, todayKey, timezone)) }
         : entry)
       .filter((entry) => entry.todos.length > 0),
     [friendsPending, secondaryTab, todayKey, timezone]
@@ -287,13 +338,13 @@ export default function TasksScreen() {
   const blocked = !hasData && (activeQuery.isPending || activeQuery.isError);
   const filteredEmpty = filterCount > 0 ? (
     <EmptyState
-      icon={<SlidersHorizontal size={36} color={colors.accentLight} />}
+      icon={<SlidersHorizontal size={32} color={colors.accentLight} />}
       title="No tasks match these filters"
       description="Try clearing your filters to see the rest of your tasks."
       action={<Button title="Clear filters" variant="secondary" onPress={clearFilters} />}
     />
   ) : undefined;
-  const todayLabel = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', timeZone: timezone }).format(new Date());
+  const todayLabel = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'short', day: 'numeric', timeZone: timezone }).format(new Date());
 
   const onRefresh = () => {
     if (secondaryTab === 'calendar') bodyDoubleSessionsQuery.refetch();
@@ -305,6 +356,7 @@ export default function TasksScreen() {
     if (primaryTab === 'mine') {
       tagsQuery.refetch();
       myPendingQuery.refetch();
+      myDoneQuery.refetch();
       return;
     }
 
@@ -320,109 +372,104 @@ export default function TasksScreen() {
     <Screen edges={['top', 'left', 'right']}>
       <Animated.ScrollView
         layout={reduced ? undefined : LinearTransition.duration(220).easing(easeOut)}
-        style={{ flexGrow: 0, maxHeight: height * 0.5 }}
-        contentContainerStyle={styles.heroCard}
+        style={{ flexGrow: 0, maxHeight: '60%' }}
+        contentContainerStyle={styles.header}
+        keyboardShouldPersistTaps="handled"
       >
-        <View style={[styles.heroTopRow, compactHeader && { minHeight: 64 }]}>
-          {!compactHeader && <ChristmasArtwork style={styles.heroArtwork} width={88} />}
-          <View style={[styles.heroTextBlock, compactHeader && { paddingRight: 0 }]}>
-            <View style={styles.heroTitleRow}>
-              <View ref={taskHeadingRef} accessible accessibilityRole="header" accessibilityLabel={title} tabIndex={-1}>
-                <Text style={styles.heroTitle}>{title}</Text>
-              </View>
-              {!isOnline ? (
-                <View style={styles.offlineBadge}>
-                  <WifiOff size={12} color={colors.warning} strokeWidth={2.5} />
-                  <Text style={styles.offlineBadgeText}>Offline</Text>
-                </View>
-              ) : pendingChanges > 0 ? (
-                <View style={styles.syncBadge}>
-                  <CloudOff size={12} color={colors.accentLight} strokeWidth={2.5} />
-                  <Text style={styles.syncBadgeText}>{pendingChanges} pending</Text>
-                </View>
-              ) : null}
+        <View style={styles.headerRow}>
+          {showArtwork ? <ChristmasArtwork width={46} /> : null}
+          <View style={styles.headerText}>
+            <View ref={taskHeadingRef} accessible accessibilityRole="header" accessibilityLabel={`${title}, ${todayLabel}`} tabIndex={-1}>
+              <Text style={styles.headerTitle} numberOfLines={1}>{todayLabel}</Text>
             </View>
-            <Text style={styles.heroDate}>{todayLabel}</Text>
-            {actionMessage ? (
-              <Animated.Text
-                entering={reduced ? gentleEnter : disclosureEnter}
-                accessibilityLiveRegion="polite"
-                style={styles.actionMessage}
-              >
-                {actionMessage}
-              </Animated.Text>
+            {!isOnline ? (
+              <View style={styles.statusRow}>
+                <WifiOff size={12} color={colors.warning} strokeWidth={2.5} />
+                <Text style={[styles.statusText, { color: colors.warning }]}>Offline</Text>
+              </View>
+            ) : pendingChanges > 0 ? (
+              <View style={styles.statusRow}>
+                <CloudOff size={12} color={colors.accentLight} strokeWidth={2.5} />
+                <Text style={[styles.statusText, { color: colors.accentLight }]}>{pendingChanges} to sync</Text>
+              </View>
+            ) : primaryTab === 'mine' && doneToday > 0 ? (
+              <View style={styles.statusRow}>
+                <CheckCircle2 size={12} color={colors.success} strokeWidth={2.5} />
+                <Text style={[styles.statusText, { color: colors.success }]}>{doneToday} done today</Text>
+              </View>
             ) : null}
+          </View>
+          <View style={styles.ownerSwitch}>
+            {([['mine', 'Mine', 'My Tasks'], ['friends', 'Friends', 'Friends’ Tasks']] as const).map(([value, label, name]) => (
+              <TouchableOpacity
+                key={value}
+                accessibilityRole="tab"
+                accessibilityLabel={name}
+                accessibilityState={{ selected: primaryTab === value }}
+                onPress={() => setPrimaryTab(value)}
+                style={[styles.ownerOption, primaryTab === value && styles.ownerOptionActive]}
+              >
+                <Text style={[styles.ownerLabel, primaryTab === value && { color: colors.text }]}>{label}</Text>
+              </TouchableOpacity>
+            ))}
           </View>
         </View>
 
-        <TabStrip
-          value={primaryTab}
-          onChange={(value) => setPrimaryTab(value as PrimaryTab)}
-          options={[
-            { value: 'mine', label: 'My Tasks' },
-            { value: 'friends', label: 'Friends’ Tasks' },
-          ]}
-          variant="primary"
-        />
+        <View style={styles.viewRow}>
+          {([['active', 'Active'], ['today', 'Today'], ['calendar', 'Calendar'], ['done', 'Done']] as const).map(([value, label]) => (
+            <TouchableOpacity
+              key={value}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: secondaryTab === value }}
+              onPress={() => setSecondaryTab(value)}
+              style={[styles.viewTab, secondaryTab === value && styles.viewTabActive]}
+            >
+              <Text style={[styles.viewLabel, secondaryTab === value && { color: colors.accent }]}>{label}</Text>
+            </TouchableOpacity>
+          ))}
+          {primaryTab === 'mine' ? (
+            <TouchableOpacity
+              onPress={() => setFilterVisible((prev) => !prev)}
+              style={styles.filterToggle}
+              accessibilityRole="button"
+              accessibilityLabel={filterCount ? `Filters, ${filterCount} on` : 'Filter'}
+              accessibilityState={{ expanded: filterVisible }}
+            >
+              <SlidersHorizontal size={18} color={filterVisible || filterCount ? colors.accent : colors.textMuted} />
+              {filterCount ? <Text style={styles.filterCount}>{filterCount}</Text> : null}
+            </TouchableOpacity>
+          ) : null}
+        </View>
 
-        <TabStrip
-          value={secondaryTab}
-          onChange={(value) => setSecondaryTab(value as SecondaryTab)}
-          options={[
-            { value: 'active', label: 'Active' },
-            { value: 'today', label: 'Today' },
-            { value: 'calendar', label: 'Calendar' },
-            { value: 'done', label: 'Done' },
-          ]}
-          variant="secondary"
-        />
-
-        {primaryTab === 'mine' ? (
-          <>
-            <View style={styles.heroActions}>
-              <TouchableOpacity
-                onPress={() => setFilterVisible((prev) => !prev)}
-                style={styles.filterToggle}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: filterVisible }}
-              >
-                <SlidersHorizontal size={14} color={filterVisible ? colors.accent : colors.textMuted} />
-                <Text style={[styles.filterToggleText, filterVisible && styles.filterToggleTextActive]}>
-                  {filterCount ? `Filters (${filterCount})` : 'Filter'}
-                </Text>
-                {(urgencyFilter !== 'all' || selectedTagIds.length > 0) ? (
-                  <View style={styles.filterActiveDot} />
-                ) : null}
-              </TouchableOpacity>
-              <TouchableOpacity accessibilityRole="button" onPress={() => router.push('/(app)/todo/new')} style={styles.addBtn}>
-                <Plus size={16} color={colors.onAccent} strokeWidth={2.6} />
-                <Text style={styles.addBtnText}>New Task</Text>
-              </TouchableOpacity>
-            </View>
-            {filterVisible ? (
-              <Animated.View
-                entering={reduced ? gentleEnter : disclosureEnter}
-                exiting={reduced ? gentleExit : disclosureExit}
-              >
-                <FilterBar
-                  urgencyFilter={urgencyFilter}
-                  onUrgencyFilter={setUrgencyFilter}
-                  selectedTagIds={selectedTagIds}
-                  tags={tags}
-                  onToggleTag={(tagId) =>
-                    setSelectedTagIds((prev) =>
-                      prev.includes(tagId) ? prev.filter((id) => id !== tagId) : [...prev, tagId]
-                    )
-                  }
-                  onClearTags={clearFilters}
-                />
-              </Animated.View>
-            ) : null}
-          </>
+        {primaryTab === 'mine' && filterVisible ? (
+          <Animated.View
+            entering={reduced ? gentleEnter : disclosureEnter}
+            exiting={reduced ? gentleExit : disclosureExit}
+          >
+            <FilterBar
+              urgencyFilter={urgencyFilter}
+              onUrgencyFilter={setUrgencyFilter}
+              selectedTagIds={selectedTagIds}
+              tags={tags}
+              onToggleTag={(tagId) =>
+                setSelectedTagIds((prev) =>
+                  prev.includes(tagId) ? prev.filter((id) => id !== tagId) : [...prev, tagId]
+                )
+              }
+              onClear={filterCount ? clearFilters : undefined}
+            />
+          </Animated.View>
         ) : null}
-      {hasData && activeQuery.isError ? (
-        <LoadState title="Couldn't refresh tasks" description="Showing your saved tasks." onRetry={() => { void activeQuery.refetch(); }} />
-      ) : null}
+        {primaryTab === 'mine' && secondaryTab !== 'done' ? (
+          <QuickAdd
+            defaultDay={secondaryTab === 'today' ? 'today' : null}
+            onAdd={addQuickTask}
+            onDetails={(task) => { void openQuickTaskDetails(task); }}
+          />
+        ) : null}
+        {hasData && activeQuery.isError ? (
+          <LoadState title="Couldn't refresh tasks" description="Showing your saved tasks." onRetry={() => { void activeQuery.refetch(); }} />
+        ) : null}
       </Animated.ScrollView>
 
       <Animated.View
@@ -446,13 +493,17 @@ export default function TasksScreen() {
             onComplete={(id) => completeMutation.mutate(id)}
             onPress={(todo) => router.push(`/(app)/todo/${todo.id}`)}
             onReorder={(ids) => { void offlineOps.reorderTodos(ids); }}
+            onCompleteStep={(todo, index) => stepMutation.mutate({ todo, index })}
+            header={<FocusBanner suggestion={suggestion} onOpen={(id) => router.push({ pathname: '/(app)/focus', params: { todoId: id } })} />}
             empty={filteredEmpty ?? (
               <EmptyState
-                icon={<PartyPopper size={56} color={colors.accentLight} strokeWidth={1.6} />}
-                title={secondaryTab === 'today' ? 'No tasks for today' : 'All clear'}
-                description={secondaryTab === 'today'
-                  ? 'Tasks with a do date or due date today appear here.'
-                  : 'No active tasks right now. Add one and it will land here.'}
+                icon={<PartyPopper size={32} color={colors.accentLight} strokeWidth={1.8} />}
+                title={secondaryTab === 'today' ? 'Nothing left for today' : 'All clear'}
+                description={doneToday > 0
+                  ? `${doneToday} done today. That counts.`
+                  : secondaryTab === 'today'
+                    ? 'Anything planned, due or late shows up here.'
+                    : 'Type a thought above and it will land here.'}
               />
             )}
           />
@@ -485,6 +536,7 @@ export default function TasksScreen() {
             loading={myPendingQuery.isLoading || bodyDoubleSessionsQuery.isLoading}
             onRefresh={onRefresh}
             onComplete={(id) => completeMutation.mutate(id)}
+            onCompleteStep={(todo, index) => stepMutation.mutate({ todo, index })}
             onPress={(todo) => router.push(`/(app)/todo/${todo.id}`)}
             sessionSections={sessionCalendarSections}
           />
@@ -530,6 +582,25 @@ export default function TasksScreen() {
           />
         ) : null}
         </>}
+        {notice ? (
+          <Animated.View
+            entering={reduced ? gentleEnter : disclosureEnter}
+            exiting={reduced ? gentleExit : disclosureExit}
+            accessibilityLiveRegion="polite"
+            style={styles.notice}
+          >
+            <Text style={styles.noticeText} numberOfLines={1}>{notice.message}</Text>
+            {notice.undoId ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={() => reopenMutation.mutate(notice.undoId!)}
+                style={styles.noticeAction}
+              >
+                <Text style={styles.noticeActionText}>Undo</Text>
+              </TouchableOpacity>
+            ) : null}
+          </Animated.View>
+        ) : null}
       </Animated.View>
     </Screen>
   );
@@ -561,16 +632,18 @@ function FriendsBoard({
         <RefreshControl refreshing={loading} onRefresh={onRefresh} tintColor={colors.accent} />
       }
       renderItem={({ item }) => (
-        <View style={styles.friendPanel}>
-          <View style={styles.friendPanelHeader}>
-            <Text style={styles.friendPanelName}>{item.user.username ?? 'Unnamed friend'}</Text>
-            <Text style={styles.friendPanelCount}>{item.todos.length} active</Text>
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Avatar username={item.user.username ?? '?'} size={26} />
+            <Text style={[styles.sectionTitle, { flex: 1 }]}>{item.user.username ?? 'Unnamed friend'}</Text>
+            <Text style={styles.sectionCount}>{item.todos.length}</Text>
           </View>
           {sortByAnchorDate(item.todos).map((todo) => (
             <TodoCard
               key={todo.id}
               todo={todo}
               readOnly
+              showPriority
               onPress={onPress}
               actionTitle="Poke"
               actionLoading={pokingTodoId === todo.id}
@@ -582,10 +655,10 @@ function FriendsBoard({
       ListEmptyComponent={
         !loading ? (
           <EmptyState
-            icon={<UsersIcon size={56} color={colors.accentLight} strokeWidth={1.6} />}
+            icon={<UsersIcon size={32} color={colors.accentLight} strokeWidth={1.8} />}
             title={todayOnly ? 'No tasks for today' : 'Nothing shared yet'}
             description={todayOnly
-              ? 'No friends have tasks scheduled or due today.'
+              ? 'No friends have tasks planned, due or late.'
               : 'When your friends have public active tasks, they will show up here.'}
           />
         ) : null
@@ -600,6 +673,7 @@ function CalendarBoard({
   loading,
   onRefresh,
   onComplete,
+  onCompleteStep,
   onPress,
   readOnly,
   onPoke,
@@ -611,12 +685,15 @@ function CalendarBoard({
   loading: boolean;
   onRefresh: () => void;
   onComplete?: (id: string) => void;
+  onCompleteStep?: (todo: Todo, index: number) => void;
   onPress?: (todo: Todo) => void;
   readOnly?: boolean;
   onPoke?: (item: TaskItem) => void;
   pokingTodoId?: string | null;
   sessionSections?: Array<{ key: string; title: string; subtitle: string; data: BodyDoubleSession[] }>;
 }) {
+  const user = useAuthStore((state) => state.user);
+
   // Merge task sections with session sections, interleaved by key
   const allSections = useMemo(() => {
     const result: Array<{ key: string; title: string; subtitle: string; tasks: TaskItem[]; sessions: BodyDoubleSession[] }> = [];
@@ -659,15 +736,11 @@ function CalendarBoard({
         <RefreshControl refreshing={loading} onRefresh={onRefresh} tintColor={colors.accent} />
       }
       renderItem={({ item: section }) => (
-        <View style={styles.calendarSection}>
-          <View style={styles.calendarHeaderRow}>
-            <View>
-              <Text style={styles.calendarTitle}>{section.title}</Text>
-              <Text style={styles.calendarSubtitle}>{section.subtitle}</Text>
-            </View>
-            <View style={styles.calendarCountBadge}>
-              <Animated.Text key={section.tasks.length + section.sessions.length} entering={countEnter} style={styles.calendarCountText}>{section.tasks.length + section.sessions.length}</Animated.Text>
-            </View>
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, section.key === 'overdue' && { color: colors.error }]}>{section.title}</Text>
+            <Text style={styles.sectionSubtitle}>{section.subtitle}</Text>
+            <Animated.Text key={section.tasks.length + section.sessions.length} entering={countEnter} style={styles.sectionCount}>{section.tasks.length + section.sessions.length}</Animated.Text>
           </View>
           {section.tasks.map((item) => (
             <Animated.View layout={completionLayout} exiting={completionExit} key={`${item.owner?.id ?? 'mine'}-${item.todo.id}`}>
@@ -675,7 +748,9 @@ function CalendarBoard({
               <TodoCard
                 todo={item.todo}
                 readOnly={readOnly}
+                showPriority
                 onComplete={readOnly ? undefined : onComplete}
+                onCompleteStep={onCompleteStep}
                 onPress={onPress}
                 actionTitle={item.owner && onPoke ? 'Poke' : undefined}
                 actionLoading={pokingTodoId === item.todo.id}
@@ -686,19 +761,16 @@ function CalendarBoard({
           {section.sessions.map((session) => {
             const acceptedCount = session.invitations?.filter((inv) => inv.status === 'accepted').length ?? 0;
             const totalCount = session.invitations?.length ?? 0;
+            const invitees = session.invitations?.flatMap((inv) => inv.invitee?.username ?? []).join(', ');
             return (
               <SessionCard
                 key={session.id}
-                requesterName={session.requester?.username ?? 'Someone'}
+                companions={(session.requester_id === user?.id ? invitees : session.requester?.username) || 'a friend'}
                 taskTitle={session.todo?.title}
-                scheduledAt={formatDateTimeInTimeZone(session.scheduled_at, undefined, {
-                  weekday: 'short',
-                  month: 'short',
-                  day: 'numeric',
+                scheduledAt={formatDateTimeInTimeZone(session.scheduled_at, user?.timezone, {
                   hour: 'numeric',
                   minute: '2-digit',
                 })}
-                status="scheduled"
                 inviteeCount={totalCount}
                 acceptedCount={acceptedCount}
               />
@@ -709,7 +781,7 @@ function CalendarBoard({
       ListEmptyComponent={
         !loading && !hasContent ? (
           <Animated.View entering={completionEnter}>{empty ?? <EmptyState
-            icon={<CalendarDays size={56} color={colors.accentLight} strokeWidth={1.6} />}
+            icon={<CalendarDays size={32} color={colors.accentLight} strokeWidth={1.8} />}
             title="Calendar is empty"
             description="Tasks with do dates or deadlines will line up here by day."
           />}</Animated.View>
@@ -762,7 +834,7 @@ function DoneBoard({
         )}
         ListEmptyComponent={
           !loading ? (empty ?? <EmptyState
-              icon={<CheckCircle2 size={56} color={colors.accentLight} strokeWidth={1.6} />}
+              icon={<CheckCircle2 size={32} color={colors.accentLight} strokeWidth={1.8} />}
               title="No done tasks yet"
               description={readOnly ? 'Completed public tasks from friends will collect here.' : 'Done tasks stay here so you can revisit or reopen them.'}
             />
@@ -773,136 +845,47 @@ function DoneBoard({
   );
 }
 
-function TabStrip<T extends string>({
-  value,
-  onChange,
-  options,
-  variant,
-}: {
-  value: T;
-  onChange: (value: T) => void;
-  options: Array<{ value: T; label: string }>;
-  variant: 'primary' | 'secondary';
-}) {
-  return (
-    <View style={[styles.tabRow, variant === 'secondary' && styles.subTabRow]}>
-      {options.map((option) => {
-        const active = option.value === value;
-        return (
-          <TouchableOpacity
-            key={option.value}
-            onPress={() => onChange(option.value)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
-            style={[
-              styles.tabButton,
-              variant === 'primary' ? styles.primaryTabButton : styles.secondaryTabButton,
-              active && (variant === 'primary' ? styles.primaryTabButtonActive : styles.secondaryTabButtonActive),
-            ]}
-          >
-            <Text
-              style={[
-                styles.tabButtonLabel,
-                variant === 'secondary' && styles.secondaryTabButtonLabel,
-                active && styles.tabButtonLabelActive,
-                active && variant === 'secondary' && { color: colors.accent },
-              ]}
-            >
-              {option.label}
-            </Text>
-          </TouchableOpacity>
-        );
-      })}
-    </View>
-  );
-}
-
 function FilterBar({
   urgencyFilter,
   onUrgencyFilter,
   tags,
   selectedTagIds,
   onToggleTag,
-  onClearTags,
+  onClear,
 }: {
   urgencyFilter: UrgencyFilter;
   onUrgencyFilter: (value: UrgencyFilter) => void;
   tags: Tag[];
   selectedTagIds: string[];
   onToggleTag: (tagId: string) => void;
-  onClearTags: () => void;
+  onClear?: () => void;
 }) {
   return (
-    <View style={styles.filterCard}>
-      <View style={styles.filterHeaderRow}>
-        <Text style={styles.filterTitle}>Filter</Text>
-        {(selectedTagIds.length > 0 || urgencyFilter !== 'all') ? (
-          <TouchableOpacity accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }} onPress={onClearTags}>
-            <Text style={styles.clearFilterText}>Clear filters</Text>
-          </TouchableOpacity>
-        ) : null}
-      </View>
-
-      <Text style={styles.filterLabel}>Importance</Text>
-      <View style={styles.filterChipRow}>
-        {(['all', 'A', 'B', 'C'] as UrgencyFilter[]).map((option) => {
-          const active = urgencyFilter === option;
-          const label = option === 'all' ? 'All' : PRIORITIES[option].short;
-          const color = option === 'all' ? colors.accentLight : PRIORITIES[option].color;
-          return (
-            <TouchableOpacity
-              key={option}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: active }}
-              onPress={() => onUrgencyFilter(option)}
-              style={[
-                styles.filterChip,
-                {
-                  borderColor: color,
-                  backgroundColor: active ? `${color}2E` : 'transparent',
-                },
-              ]}
-            >
-              <Text style={[styles.filterChipText, { color: active ? color : colors.textMuted }]}>{active ? `✓ ${label}` : label}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
-      <Text style={styles.filterLabel}>Tags</Text>
-      {tags.length === 0 ? (
-        <Text style={styles.filterEmptyText}>No tags yet. Add tags while creating or editing a task.</Text>
-      ) : (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.tagFilterScroll}
-        >
-          {tags.map((tag) => {
-            const active = selectedTagIds.includes(tag.id);
-            return (
-              <TouchableOpacity
-                key={tag.id}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: active }}
-                onPress={() => onToggleTag(tag.id)}
-                style={[
-                  styles.filterChip,
-                  {
-                    borderColor: tag.color,
-                    backgroundColor: active ? `${tag.color}35` : 'transparent',
-                  },
-                ]}
-              >
-                <Text style={[styles.filterChipText, { color: active ? tag.color : colors.textMuted }]}>
-                  {active ? `✓ ${tag.name}` : tag.name}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-      )}
-    </View>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+      {onClear ? <Chip label="Clear" accessibilityLabel="Clear filters" onPress={onClear} /> : null}
+      {PRIORITY_ORDER.map((option) => (
+        <Chip
+          key={option}
+          accessibilityRole="checkbox"
+          accessibilityLabel={PRIORITIES[option].label}
+          label={PRIORITIES[option].short}
+          color={PRIORITIES[option].color}
+          selected={urgencyFilter === option}
+          onPress={() => onUrgencyFilter(urgencyFilter === option ? 'all' : option)}
+        />
+      ))}
+      {tags.map((tag) => (
+        <Chip
+          key={tag.id}
+          accessibilityRole="checkbox"
+          accessibilityLabel={`Tag ${tag.name}`}
+          label={tag.name}
+          color={tag.color}
+          selected={selectedTagIds.includes(tag.id)}
+          onPress={() => onToggleTag(tag.id)}
+        />
+      ))}
+    </ScrollView>
   );
 }
 
@@ -919,7 +902,7 @@ function EmptyState({
 }) {
   return (
     <View style={styles.emptyState}>
-      <View style={styles.emptyIconWrap}>{icon}</View>
+      {icon}
       <Text style={styles.emptyTitle}>{title}</Text>
       <Text style={styles.emptyDescription}>{description}</Text>
       {action ? <View style={{ marginTop: 16 }}>{action}</View> : null}
@@ -958,7 +941,7 @@ function buildCalendarSections(items: TaskItem[], todayKey: string, timezone?: s
       getAnchorIso(item.todo),
       todayKey,
       timezone,
-      'Tasks without a do date or deadline'
+      'Whenever suits'
     );
 
     if (!groups.has(key)) {
@@ -982,7 +965,7 @@ function buildCalendarSections(items: TaskItem[], todayKey: string, timezone?: s
 // task and session sections merge in CalendarBoard.
 function getCalendarGroup(anchor: string | null | undefined, todayKey: string, timezone: string | undefined, undatedSubtitle: string) {
   if (!anchor) {
-    return { key: 'undated', sortTime: Number.MAX_SAFE_INTEGER, title: 'No date assigned', subtitle: undatedSubtitle };
+    return { key: 'undated', sortTime: Number.MAX_SAFE_INTEGER, title: 'No date', subtitle: undatedSubtitle };
   }
 
   const key = getDayKey(anchor, timezone);
@@ -1040,393 +1023,89 @@ function getDayTitle(iso: string, timezone?: string): string {
   }).format(new Date(iso));
 }
 
+// Later days already carry the date in their title.
 function getDaySubtitle(iso: string, timezone?: string): string {
+  const title = getDayTitle(iso, timezone);
+  if (title !== 'Today' && title !== 'Tomorrow') return '';
   return new Intl.DateTimeFormat(undefined, {
     timeZone: timezone,
-    hour: 'numeric',
-    minute: '2-digit',
+    weekday: 'short',
     month: 'short',
     day: 'numeric',
   }).format(new Date(iso));
 }
 
 const styles = StyleSheet.create({
-  heroCard: {
-    marginHorizontal: 16,
-    marginTop: 0,
-    marginBottom: 6,
-    padding: 4,
-    overflow: 'hidden',
-    gap: 6,
-  },
-  heroTopRow: {
-    minHeight: 76,
-    justifyContent: 'center',
-  },
-  heroArtwork: {
-    position: 'absolute', right: 0, top: -4,
-    width: 88, height: 82,
-  },
-  heroTextBlock: { paddingRight: 96, gap: 4 },
-  heroTitle: {
-    color: colors.text,
-    fontSize: 23,
-    fontWeight: '800',
-    letterSpacing: -0.7,
-  },
-  actionMessage: { color: colors.success, fontSize: 13, lineHeight: 19 },
-  heroDate: { color: colors.textMuted, fontSize: 12, lineHeight: 18 },
-  heroActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  addBtn: {
-    minHeight: 44,
+  header: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8, gap: 6 },
+  headerRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  headerText: { flex: 1, minWidth: 0 },
+  headerTitle: { color: colors.text, fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  statusText: { fontSize: 12, fontWeight: '700' },
+  ownerSwitch: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 11,
-  },
-  addBtnText: {
-    color: colors.onAccent,
-    fontWeight: '800',
-    fontSize: 13,
-    letterSpacing: 0.3,
-  },
-  tabRow: {
-    flexDirection: 'row',
-    backgroundColor: colors.bg + '80',
-    borderRadius: 12,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 4,
-    gap: 6,
+    padding: 2,
   },
-  subTabRow: {
-    backgroundColor: 'transparent',
-    borderWidth: 0,
-    borderBottomWidth: 1,
-    borderRadius: 0,
-    padding: 0,
-  },
-  tabButton: {
+  ownerOption: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 11, borderRadius: 8 },
+  ownerOptionActive: { backgroundColor: colors.surfaceAlt },
+  ownerLabel: { color: colors.textMuted, fontSize: 13, fontWeight: '800' },
+  viewRow: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border },
+  viewTab: {
     flex: 1,
-    borderRadius: 8,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  primaryTabButton: {
-    minHeight: 44,
-    paddingHorizontal: 12,
-  },
-  secondaryTabButton: {
-    minHeight: 44,
-    paddingHorizontal: 6,
-    borderRadius: 0,
     borderBottomWidth: 2,
     borderBottomColor: 'transparent',
   },
-  primaryTabButtonActive: {
+  viewTabActive: { borderBottomColor: colors.accent },
+  viewLabel: { color: colors.textMuted, fontSize: 13, fontWeight: '800' },
+  filterToggle: { width: 48, minHeight: 44, flexDirection: 'row', gap: 4, alignItems: 'center', justifyContent: 'center' },
+  filterCount: { color: colors.accent, fontSize: 13, fontWeight: '800' },
+  filterRow: { alignItems: 'center', gap: 6, paddingVertical: 4 },
+  list: { paddingHorizontal: 16, paddingBottom: 72 },
+  section: { marginBottom: 10 },
+  sectionHeader: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
+  sectionTitle: { color: colors.text, fontSize: 16, fontWeight: '800', letterSpacing: -0.2 },
+  sectionSubtitle: { flex: 1, color: colors.textDim, fontSize: 12, fontWeight: '600' },
+  sectionCount: { color: colors.textDim, fontSize: 12, fontWeight: '700' },
+  ownerBadge: { color: colors.accentLight, fontSize: 12, fontWeight: '700', marginBottom: 4, marginLeft: 4 },
+  emptyState: { alignItems: 'center', paddingVertical: 32, paddingHorizontal: 24, gap: 6 },
+  emptyTitle: { color: colors.text, fontSize: 18, fontWeight: '800', marginTop: 4 },
+  emptyDescription: { color: colors.textMuted, fontSize: 14, textAlign: 'center', lineHeight: 20 },
+  notice: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    bottom: 10,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.accentMuted,
     backgroundColor: colors.surfaceAlt,
+    zIndex: 3,
+    elevation: 6,
   },
-  secondaryTabButtonActive: {
-    borderBottomColor: colors.accent,
-  },
-  tabButtonLabel: {
-    color: colors.textMuted,
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  secondaryTabButtonLabel: {
-    fontSize: 12,
-  },
-  tabButtonLabelActive: {
-    color: colors.text,
-  },
-  filterCard: {
-    backgroundColor: colors.bg + '80',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 10,
-    gap: 8,
-  },
-  filterHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  filterTitle: {
-    color: colors.text,
-    fontSize: 12,
-    fontWeight: '800',
-    textTransform: 'uppercase',
-    letterSpacing: 0.7,
-  },
-  clearFilterText: {
-    color: colors.accentLight,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  filterLabel: {
-    color: colors.textDim,
-    fontSize: 11,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-  },
-  filterChipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  filterChip: {
-    minHeight: 44,
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  filterChipText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  filterEmptyText: {
-    color: colors.textDim,
-    fontSize: 12,
-    fontStyle: 'italic',
-  },
-  tagFilterScroll: {
-    gap: 8,
-    paddingRight: 6,
-  },
-  filterToggle: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: colors.bg + '80',
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  filterToggleText: {
-    color: colors.textMuted,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  filterToggleTextActive: {
-    color: colors.accent,
-  },
-  filterActiveDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: colors.accent,
-  },
-  list: {
-    paddingHorizontal: 16,
-    paddingBottom: 36,
-    gap: 12,
-  },
-  sectionCard: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 22,
-    padding: 14,
-    marginBottom: 12,
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  sectionTitle: {
-    fontSize: 13,
-    fontWeight: '900',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
-  sectionCount: {
-    color: colors.textDim,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  friendPanel: {
-    backgroundColor: colors.surface,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 14,
-    marginBottom: 12,
-  },
-  friendPanelHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  friendPanelName: {
-    color: colors.text,
-    fontSize: 18,
-    fontWeight: '800',
-    letterSpacing: -0.4,
-  },
-  friendPanelCount: {
-    color: colors.accentLight,
-    fontSize: 12,
-    fontWeight: '800',
-    textTransform: 'uppercase',
-    letterSpacing: 0.7,
-  },
-  calendarSection: {
-    backgroundColor: colors.surface,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 14,
-    marginBottom: 12,
-  },
-  calendarHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-    gap: 12,
-  },
-  calendarTitle: {
-    color: colors.text,
-    fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-  },
-  calendarSubtitle: {
-    color: colors.textDim,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  calendarCountBadge: {
-    minWidth: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  calendarCountText: {
-    color: colors.text,
-    fontWeight: '800',
-    fontSize: 13,
-  },
-  ownerBadge: {
-    color: colors.accentLight,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.7,
-    textTransform: 'uppercase',
-    marginBottom: 6,
-    marginLeft: 4,
-  },
-  emptyState: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 24,
-    alignItems: 'center',
-    paddingVertical: 44,
-    paddingHorizontal: 28,
-    marginTop: 8,
-  },
-  emptyIconWrap: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    backgroundColor: colors.surfaceAlt,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  emptyTitle: {
-    color: colors.text,
-    fontSize: 24,
-    fontWeight: '900',
-    letterSpacing: -0.7,
-    marginBottom: 6,
-  },
-  emptyDescription: {
-    color: colors.textMuted,
-    fontSize: 15,
-    textAlign: 'center',
-    lineHeight: 21,
-  },
-  heroTitleRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 10,
-  },
-  offlineBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: colors.warning + '22',
-    borderWidth: 1,
-    borderColor: colors.warning + '44',
-  },
-  offlineBadgeText: {
-    color: colors.warning,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.4,
-  },
-  syncBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: colors.accent + '22',
-    borderWidth: 1,
-    borderColor: colors.accent + '44',
-  },
-  syncBadgeText: {
-    color: colors.accentLight,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.4,
-  },
+  noticeText: { flex: 1, minWidth: 0, color: colors.text, fontSize: 14, fontWeight: '600' },
+  noticeAction: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16 },
+  noticeActionText: { color: colors.accent, fontSize: 14, fontWeight: '800' },
   offlineBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     marginHorizontal: 16,
-    marginBottom: 12,
-    padding: 12,
-    borderRadius: 14,
+    marginBottom: 8,
+    padding: 10,
+    borderRadius: 12,
     backgroundColor: colors.warning + '18',
     borderWidth: 1,
     borderColor: colors.warning + '33',
   },
-  offlineBannerText: {
-    color: colors.warning,
-    fontSize: 13,
-    fontWeight: '700',
-    flex: 1,
-  },
+  offlineBannerText: { color: colors.warning, fontSize: 13, fontWeight: '700', flex: 1 },
 });

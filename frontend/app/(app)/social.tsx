@@ -83,9 +83,7 @@ export default function SocialScreen() {
             </View>
           ) : null}
 
-          <Section title="Add Friends">
-            <FriendSearch disabled={!isOnline} onSendRequest={(id) => sendRequestMutation.mutateAsync(id)} />
-          </Section>
+          <FriendSearch disabled={!isOnline} onSendRequest={(id) => sendRequestMutation.mutateAsync(id)} />
 
           {incomingQuery.isError ? (
             <LoadState title="Couldn't load friend requests" onRetry={isOnline ? () => { void incomingQuery.refetch(); } : undefined} />
@@ -181,7 +179,7 @@ function FriendRow({ item, onRemove, disabled, loading }: { item: FriendItem; on
 }
 
 const styles = StyleSheet.create({
-  list: { paddingHorizontal: 16, paddingBottom: 40, paddingTop: 8 },
+  list: { paddingHorizontal: 16, paddingBottom: 40, paddingTop: 0 },
   section: { marginBottom: 8 },
   sectionHeader: {
     fontSize: 13,
@@ -189,8 +187,8 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
-    marginTop: 20,
-    marginBottom: 10,
+    marginTop: 12,
+    marginBottom: 8,
   },
   emptyText: { color: colors.textMuted, fontSize: 14, fontStyle: 'italic' },
   offlineBanner: {

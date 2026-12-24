@@ -39,7 +39,7 @@ const scene = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 195" fil
 
 export function ChristmasArtwork({ style, width = 196 }: { style?: StyleProp<ViewStyle>; width?: number }) {
   return (
-    <View style={style} pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View style={[{ pointerEvents: 'none' }, style]} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <SvgXml xml={scene} width={width} height={width * 195 / 210} />
     </View>
   );

@@ -25,7 +25,7 @@ export const Input = React.forwardRef<TextInput, Props>(function Input({ label, 
 });
 
 const styles = StyleSheet.create({
-  wrapper: { marginBottom: 16 },
+  wrapper: { marginBottom: 12 },
   label: {
     color: colors.textMuted,
     fontSize: 12,

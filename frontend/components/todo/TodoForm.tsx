@@ -17,12 +17,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { DateTimeField } from '../ui/DateTimeField';
-import { Check, Plus, X, Lock } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronUp, Plus, X, Lock } from 'lucide-react-native';
 import { colors } from '../../constants/colors';
 import { disclosureEnter, disclosureExit, gentleEnter, gentleExit, gentleLayout, listLayout, rowEnter } from '../../constants/motion';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { completionExit } from '../completion/CompletionLayout';
 import { Priority, PRIORITIES, PRIORITY_ORDER } from '../../constants/priorities';
+import { Chip } from '../ui/Chip';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
 import { KeyboardAwareScrollView } from '../ui/KeyboardAwareScrollView';
@@ -137,6 +138,11 @@ export function TodoForm({
   const { createTag: createTagOffline } = useOfflineTagOps(queryClient, userId);
   const [saving, setSaving] = useState(false);
   const [showTagCreator, setShowTagCreator] = useState(false);
+  // Optional fields stay folded away unless this task already uses them.
+  const [showMore, setShowMore] = useState(
+    () => !!(initialValues?.description || initialValues?.tagIds?.length || initialValues?.isPrivate)
+  );
+  const newStepKey = useRef<string | null>(null);
   const [newTagName, setNewTagName] = useState('');
   const [newTagColor, setNewTagColor] = useState(TAG_COLOR_OPTIONS[0]);
 
@@ -302,6 +308,12 @@ export function TodoForm({
     );
   }
 
+  function addStep() {
+    const key = createStepKey();
+    newStepKey.current = key;
+    setValue('steps', [...getValues('steps'), { key, name: '', completed: false }], { shouldDirty: true });
+  }
+
   function toggleTag(tagID: string) {
     const exists = selectedTagIds.includes(tagID);
     setValue(
@@ -358,27 +370,9 @@ export function TodoForm({
 
       <Controller
         control={control}
-        name="description"
-        render={({ field: { onChange, value, ref } }) => (
-          <Input
-            ref={ref}
-            editable={!saving}
-            label="Description"
-            value={value}
-            onChangeText={onChange}
-            placeholder="More details..."
-            multiline
-            style={{ minHeight: 80, textAlignVertical: 'top' }}
-          />
-        )}
-      />
-
-      <Text style={styles.label}>Importance</Text>
-      <Controller
-        control={control}
         name="priority"
         render={({ field: { onChange, value } }) => (
-          <View style={styles.priorityRow}>
+          <View style={styles.priorityRow} accessibilityRole="radiogroup" accessibilityLabel="Importance">
             {PRIORITY_ORDER.map((p) => {
               const { color, label } = PRIORITIES[p];
               const selected = value === p;
@@ -388,10 +382,7 @@ export function TodoForm({
                   key={p}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: selected }}
-                  style={[
-                    styles.priorityBtn,
-                    { borderColor: color, backgroundColor: selected ? color + '33' : 'transparent' },
-                  ]}
+                  style={[styles.priorityBtn, selected && { borderColor: color, backgroundColor: color + '33' }]}
                   onPress={() => onChange(p)}
                 >
                   <Text style={[styles.priorityLabel, { color }]}>{selected ? `✓ ${label}` : label}</Text>
@@ -402,91 +393,18 @@ export function TodoForm({
         )}
       />
 
-      <Text style={styles.label}>Tags</Text>
-      <View style={styles.tagsPanel}>
-        {tagsQuery.isLoading ? (
-          <ActivityIndicator size="small" color={colors.accent} />
-        ) : (
-          <View style={styles.tagsWrap}>
-            {tagsQuery.data && tagsQuery.data.length > 0 ? (
-              tagsQuery.data.map((tag) => {
-                const selected = selectedTagIds.includes(tag.id);
-                return (
-                  <TouchableOpacity
-                    disabled={saving}
-                    key={tag.id}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: selected }}
-                    onPress={() => toggleTag(tag.id)}
-                    style={[
-                      styles.tagChoice,
-                      {
-                        borderColor: tag.color,
-                        backgroundColor: selected ? `${tag.color}30` : 'transparent',
-                      },
-                    ]}
-                  >
-                    <View style={[styles.tagDot, { backgroundColor: tag.color }]} />
-                    <Text style={[styles.tagChoiceText, { color: selected ? tag.color : colors.textMuted }]}>
-                      {selected ? `✓ ${tag.name}` : tag.name}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })
-            ) : (
-              <Text style={styles.emptyTagText}>No tags yet.</Text>
-            )}
-
-            <TouchableOpacity disabled={saving} accessibilityRole="button" accessibilityState={{ expanded: showTagCreator }} style={styles.tagCreateToggle} onPress={() => setShowTagCreator((v) => !v)}>
-              <Text style={styles.tagCreateToggleText}>{showTagCreator ? 'Cancel' : 'Create tag'}</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {showTagCreator ? (
-          <Animated.View
-            entering={Platform.OS === 'web' ? undefined : reducedMotion ? gentleEnter : disclosureEnter}
-            exiting={Platform.OS === 'web' ? undefined : reducedMotion ? gentleExit : disclosureExit}
-            style={styles.tagCreatorCard}
-          >
-            <Input
-              editable={!saving}
-              label="Tag name"
-              value={newTagName}
-              onChangeText={setNewTagName}
-              placeholder="e.g. School, Work, Health"
-            />
-            <Text style={styles.smallLabel}>Color</Text>
-            <View style={styles.colorRow}>
-              {TAG_COLOR_OPTIONS.map((color, index) => {
-                const active = color === newTagColor;
-                return (
-                  <TouchableOpacity
-                    disabled={saving}
-                    key={color}
-                    onPress={() => setNewTagColor(color)}
-                    accessibilityRole="radio"
-                    accessibilityLabel={TAG_COLOR_NAMES[index]}
-                    accessibilityState={{ checked: active }}
-                    style={styles.colorTarget}
-                  >
-                    <View style={[styles.colorSwatch, { backgroundColor: color, borderColor: active ? colors.text : colors.border }]}>
-                      {active ? <Check size={16} color={colors.onAccent} /> : null}
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-            <Button
-              title="Add Tag"
-              disabled={saving}
-              onPress={createTag}
-              loading={createTagMutation.isPending}
-              style={styles.addTagBtn}
-            />
-          </Animated.View>
-        ) : null}
-      </View>
+      <DateTimeField
+        disabled={saving}
+        label="Do date"
+        date={watch('plannedAt')}
+        hasTime={watch('plannedHasTime')}
+        onDate={(d) => setValue('plannedAt', d, { shouldDirty: true })}
+        onHasTime={(b) => setValue('plannedHasTime', b, { shouldDirty: true })}
+        onClear={() => {
+          setValue('plannedAt', null, { shouldDirty: true });
+          setValue('plannedHasTime', false, { shouldDirty: true });
+        }}
+      />
 
       <DateTimeField
         disabled={saving}
@@ -495,20 +413,14 @@ export function TodoForm({
         hasTime={watch('deadlineHasTime')}
         onDate={(d) => setValue('deadline', d, { shouldDirty: true })}
         onHasTime={(b) => setValue('deadlineHasTime', b, { shouldDirty: true })}
-      />
-
-      <DateTimeField
-        disabled={saving}
-        label="Do date"
-        date={watch('plannedAt')}
-        hasTime={watch('plannedHasTime')}
-        onDate={(d) => setValue('plannedAt', d, { shouldDirty: true })}
-        onHasTime={(b) => setValue('plannedHasTime', b, { shouldDirty: true })}
+        onClear={() => {
+          setValue('deadline', null, { shouldDirty: true });
+          setValue('deadlineHasTime', false, { shouldDirty: true });
+        }}
       />
 
       {/* Leave resizing containers unanimated so keyboard reveal sees one final content-size change. */}
       <View style={styles.stepsSection}>
-        <Text style={styles.label}>Steps</Text>
         <LayoutAnimationConfig skipEntering>
           <View style={styles.stepsList}>
             {steps.map((step) => (
@@ -536,7 +448,11 @@ export function TodoForm({
                   accessibilityLabel="Step name"
                   value={step.name}
                   onChangeText={(name) => updateStep(step.key, { name })}
-                  placeholder="What is the next step?"
+                  autoFocus={step.key === newStepKey.current}
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  onSubmitEditing={() => { if (step.name.trim()) addStep(); }}
+                  placeholder="One small action"
                   placeholderTextColor={colors.textMuted}
                   style={[styles.stepInput, step.completed && styles.stepInputCompleted]}
                 />
@@ -556,49 +472,145 @@ export function TodoForm({
               </Animated.View>
             ))}
             <Animated.View layout={layout}>
-              <TouchableOpacity
-                disabled={saving}
-                accessibilityRole="button"
-                style={styles.addStepBtn}
-                onPress={() => setValue(
-                  'steps',
-                  [...getValues('steps'), { key: createStepKey(), name: '', completed: false }],
-                  { shouldDirty: true }
-                )}
-              >
-                <Plus size={14} color={colors.accentLight} strokeWidth={2.4} />
-                <Text style={styles.tagCreateToggleText}>Add step</Text>
+              <TouchableOpacity disabled={saving} accessibilityRole="button" style={styles.addStepBtn} onPress={addStep}>
+                <Plus size={16} color={colors.accentLight} strokeWidth={2.4} />
+                <Text style={styles.addStepText}>{steps.length ? 'Add step' : 'Break it into small steps'}</Text>
               </TouchableOpacity>
             </Animated.View>
           </View>
         </LayoutAnimationConfig>
       </View>
 
-      <Animated.View layout={layout}>
-        <Controller
-          control={control}
-          name="isPrivate"
-          render={({ field: { onChange, value } }) => (
-            <View style={styles.privateRow}>
-              <Lock size={20} color={value ? colors.accentLight : colors.textDim} strokeWidth={2.2} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.privateLabel}>Private</Text>
-                <Text style={styles.privateDesc}>
-                  Hide from friends. They won't see this task or be notified about it.
-                </Text>
-              </View>
-              <Switch
-                disabled={saving}
-                accessibilityLabel="Private task"
-                accessibilityHint="Hides this task from friends and turns off friend notifications for it."
-                value={value}
-                onValueChange={onChange}
-                trackColor={{ false: colors.border, true: colors.accent }}
-              />
-            </View>
-          )}
-        />
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityState={{ expanded: showMore }}
+        onPress={() => setShowMore((v) => !v)}
+        style={styles.moreToggle}
+      >
+        <Text style={styles.moreText}>Notes, tags and privacy</Text>
+        {showMore ? <ChevronUp size={18} color={colors.textMuted} /> : <ChevronDown size={18} color={colors.textMuted} />}
+      </TouchableOpacity>
 
+      {showMore ? (
+        <View>
+          <Controller
+            control={control}
+            name="description"
+            render={({ field: { onChange, value, ref } }) => (
+              <Input
+                ref={ref}
+                editable={!saving}
+                label="Notes"
+                value={value}
+                onChangeText={onChange}
+                placeholder="More details..."
+                multiline
+                style={{ minHeight: 64, textAlignVertical: 'top' }}
+              />
+            )}
+          />
+
+          <Text style={styles.label}>Tags</Text>
+          <View style={styles.tagsPanel}>
+            {tagsQuery.isLoading ? (
+              <ActivityIndicator size="small" color={colors.accent} />
+            ) : (
+              <View style={styles.tagsWrap}>
+                {tagsQuery.data && tagsQuery.data.length > 0 ? (
+                  tagsQuery.data.map((tag) => {
+                    const selected = selectedTagIds.includes(tag.id);
+                    return (
+                      <Chip
+                        key={tag.id}
+                        disabled={saving}
+                        accessibilityRole="checkbox"
+                        label={tag.name}
+                        color={tag.color}
+                        selected={selected}
+                        onPress={() => toggleTag(tag.id)}
+                      />
+                    );
+                  })
+                ) : (
+                  <Text style={styles.emptyTagText}>No tags yet.</Text>
+                )}
+
+                <Chip disabled={saving} label={showTagCreator ? 'Cancel' : '+ New tag'} onPress={() => setShowTagCreator((v) => !v)} />
+              </View>
+            )}
+
+            {showTagCreator ? (
+              <Animated.View
+                entering={Platform.OS === 'web' ? undefined : reducedMotion ? gentleEnter : disclosureEnter}
+                exiting={Platform.OS === 'web' ? undefined : reducedMotion ? gentleExit : disclosureExit}
+                style={styles.tagCreatorCard}
+              >
+                <Input
+                  editable={!saving}
+                  label="Tag name"
+                  value={newTagName}
+                  onChangeText={setNewTagName}
+                  placeholder="e.g. School, Work, Health"
+                />
+                <Text style={styles.smallLabel}>Color</Text>
+                <View style={styles.colorRow}>
+                  {TAG_COLOR_OPTIONS.map((color, index) => {
+                    const active = color === newTagColor;
+                    return (
+                      <TouchableOpacity
+                        disabled={saving}
+                        key={color}
+                        onPress={() => setNewTagColor(color)}
+                        accessibilityRole="radio"
+                        accessibilityLabel={TAG_COLOR_NAMES[index]}
+                        accessibilityState={{ checked: active }}
+                        style={styles.colorTarget}
+                      >
+                        <View style={[styles.colorSwatch, { backgroundColor: color, borderColor: active ? colors.text : colors.border }]}>
+                          {active ? <Check size={16} color={colors.onAccent} /> : null}
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+                <Button
+                  title="Add Tag"
+                  disabled={saving}
+                  onPress={createTag}
+                  loading={createTagMutation.isPending}
+                  style={styles.addTagBtn}
+                />
+              </Animated.View>
+            ) : null}
+          </View>
+
+          <Controller
+            control={control}
+            name="isPrivate"
+            render={({ field: { onChange, value } }) => (
+              <View style={styles.privateRow}>
+                <Lock size={20} color={value ? colors.accentLight : colors.textDim} strokeWidth={2.2} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.privateLabel}>Private</Text>
+                  <Text style={styles.privateDesc}>
+                    Hide from friends. They won't see this task or be notified about it.
+                  </Text>
+                </View>
+                <Switch
+                  disabled={saving}
+                  accessibilityLabel="Private task"
+                  accessibilityHint="Hides this task from friends and turns off friend notifications for it."
+                  value={value}
+                  onValueChange={onChange}
+                  trackColor={{ false: colors.border, true: colors.accent }}
+                />
+              </View>
+            )}
+          />
+        </View>
+      ) : null}
+
+      <Animated.View layout={layout}>
         <Button
           title={submitLabel}
           disabled={createTagMutation.isPending}
@@ -613,72 +625,53 @@ export function TodoForm({
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  label: { color: colors.textMuted, fontSize: 13, fontWeight: '600', marginBottom: 8 },
-  priorityRow: { flexDirection: 'row', gap: 10, marginBottom: 20 },
+  priorityRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
   priorityBtn: {
     minHeight: 44,
-    justifyContent: 'center',
     flex: 1,
-    borderWidth: 2,
-    borderRadius: 10,
-    padding: 10,
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: 2,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    borderRadius: 10,
+    paddingHorizontal: 4,
   },
-  priorityLabel: { fontWeight: '700', fontSize: 14, textAlign: 'center' },
-  priorityDesc: { fontSize: 10, textAlign: 'center' },
-  tagsPanel: {
-    marginBottom: 16,
+  tagsPanel: { marginBottom: 14, gap: 10 },
+  stepsSection: { marginTop: 4, marginBottom: 6 },
+  stepsList: { gap: 4 },
+  stepInput: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 44,
     backgroundColor: colors.surface,
+    color: colors.text,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    fontSize: 16,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 12,
-    padding: 12,
-    gap: 10,
   },
-  tagsWrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  tagChoice: {
-    maxWidth: '100%',
+  addStepBtn: { minHeight: 44, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 12 },
+  addStepText: { color: colors.accentLight, fontWeight: '700', fontSize: 14 },
+  moreToggle: {
     minHeight: 44,
-    justifyContent: 'center',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    marginBottom: 8,
   },
-  tagDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  tagChoiceText: {
-    flexShrink: 1,
-    minWidth: 0,
-    fontSize: 12,
-    fontWeight: '700',
-  },
+  moreText: { color: colors.textMuted, fontSize: 14, fontWeight: '600' },
+  privateRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10, gap: 12 },
+  submitBtn: { marginTop: 4, marginBottom: 16 },
+  label: { color: colors.textMuted, fontSize: 13, fontWeight: '600', marginBottom: 8 },
+  priorityLabel: { fontWeight: '700', fontSize: 14, textAlign: 'center' },
+  tagsWrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   emptyTagText: {
     color: colors.textDim,
     fontSize: 12,
     fontStyle: 'italic',
-  },
-  tagCreateToggle: {
-    minHeight: 44,
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.accentMuted,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: colors.surfaceAlt,
-  },
-  tagCreateToggleText: {
-    color: colors.accentLight,
-    fontWeight: '800',
-    fontSize: 12,
   },
   tagCreatorCard: {
     borderWidth: 1,
@@ -698,13 +691,8 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     borderWidth: 1.5,
   },
-  colorSwatchActive: {
-    transform: [{ scale: 1.08 }],
-  },
   addTagBtn: { marginTop: 2 },
-  stepsSection: { marginBottom: 18 },
-  stepsList: { gap: 8 },
-  stepRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  stepRow: { flexDirection: 'row', alignItems: 'center' },
   stepToggle: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   stepCheckbox: {
     width: 20,
@@ -717,47 +705,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stepCheckboxCompleted: { backgroundColor: colors.accent, borderColor: colors.accent },
-  stepInput: {
-    flex: 1,
-    minWidth: 0,
-    backgroundColor: colors.surface,
-    color: colors.text,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 16,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-  },
   stepInputCompleted: { textDecorationLine: 'line-through', color: colors.textDim },
   stepDelete: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  addStepBtn: {
-    minHeight: 44,
-    justifyContent: 'center',
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderColor: colors.accentMuted,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: colors.surfaceAlt,
-  },
-  privateRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: 10,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginTop: 4,
-    marginBottom: 16,
-    gap: 12,
-  },
   privateLabel: { color: colors.text, fontSize: 15, fontWeight: '700', marginBottom: 2 },
   privateDesc: { color: colors.textMuted, fontSize: 12 },
-  submitBtn: { marginTop: 8, marginBottom: 32 },
 });

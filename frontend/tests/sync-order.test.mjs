@@ -83,3 +83,61 @@ test('completion while an order is saving follows the same queue', async () => {
   assert.equal(queue[0].payload.sort_order, 0);
   assert.ok(flushed);
 });
+
+function offlineOps({ todosApi, pending }) {
+  let queue = [];
+  const cache = new Map([['todos,pending', pending], ['todos,completed', []]]);
+  const { useOfflineTodoOps } = loadService('todos.api.offline', {
+    './networkStatus': { getIsOnline: () => true },
+    './offlineQueue': { useOfflineQueue: { getState: () => ({
+      queue, enqueue: mutation => { queue = [...queue.filter(m => m.resourceId !== mutation.resourceId), mutation]; },
+    }) } },
+    './todos.api': { todosApi },
+    './todoOrder': {},
+    './sync': { processSyncQueue: async () => {} },
+  });
+  const qc = {
+    cancelQueries: async () => {},
+    getQueryData: key => cache.get(key.join()),
+    setQueryData: (key, update) => cache.set(key.join(), typeof update === 'function' ? update(cache.get(key.join())) : update),
+  };
+  return { ops: useOfflineTodoOps(qc, 'user'), cache, queue: () => queue };
+}
+const pendingTask = (extra = {}) => ({ id: 'task', title: 'Task', user_id: 'user', priority: 'B', status: 'pending', tags: [], steps: [], ...extra });
+
+test('undoing a completion before the server answers sends both in order and keeps the task pending', async () => {
+  const calls = [];
+  let answer;
+  const { ops, cache } = offlineOps({ pending: [pendingTask()], todosApi: {
+    complete: () => { calls.push('complete'); return new Promise(resolve => { answer = resolve; }); },
+    reopen: async () => { calls.push('reopen'); return pendingTask(); },
+  } });
+  const completing = ops.completeTodo('task');
+  const undoing = ops.reopenTodo('task');
+  assert.equal(cache.get('todos,pending')[0].status, 'pending');
+  await Promise.resolve();
+  assert.deepEqual(calls, ['complete']);
+  answer(pendingTask({ status: 'completed' }));
+  await Promise.all([completing, undoing]);
+  assert.deepEqual(calls, ['complete', 'reopen']);
+  assert.deepEqual(cache.get('todos,pending').map(todo => todo.status), ['pending']);
+  assert.deepEqual(cache.get('todos,completed'), []);
+});
+
+test('undoing a completion that fails to save leaves only the reopened task queued', async () => {
+  const { ops, queue } = offlineOps({ pending: [pendingTask()], todosApi: {
+    complete: async () => { throw new Error('Network'); },
+    reopen: () => assert.fail('must follow the queued completion'),
+  } });
+  await Promise.all([ops.completeTodo('task'), ops.reopenTodo('task')]);
+  assert.deepEqual(queue().map(entry => entry.payload.status), ['pending']);
+});
+
+test('ticking steps quickly keeps every tick', async () => {
+  const steps = ['a', 'b'].map((name, position) => ({ id: name, name, position, completed: false }));
+  const { ops, queue } = offlineOps({ pending: [pendingTask({ steps })], todosApi: {} });
+  const tick = index => ops.patchTodo('task', todo => ({ steps: todo.steps.map((step, i) => i === index ? { ...step, completed: true } : step) }));
+  await Promise.all([tick(0), tick(1)]);
+  assert.deepEqual(queue().map(entry => entry.payload.steps.map(step => step.completed)), [[true, true]]);
+  await assert.rejects(ops.patchTodo('missing', () => ({})), /missing/);
+});

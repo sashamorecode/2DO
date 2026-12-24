@@ -148,12 +148,18 @@ function findInCaches(qc: QueryClient, id: string): Todo | undefined {
   );
 }
 
+type TodoPatch = Partial<Pick<Todo, 'steps' | 'planned_at'>>;
+
+// Completions still waiting for the server, so an undo can follow them in order.
+const completionsInFlight = new Map<string, Promise<Todo>>();
+
 export interface OfflineTodoOps {
   createTodo: (input: CreateTodoInput) => Promise<Todo>;
   updateTodo: (id: string, input: CreateTodoInput) => Promise<Todo>;
   deleteTodo: (id: string) => Promise<void>;
   completeTodo: (id: string) => Promise<Todo>;
   reopenTodo: (id: string) => Promise<Todo>;
+  patchTodo: (id: string, patch: (todo: Todo) => TodoPatch) => Promise<void>;
   reorderTodos: (orderedIds: string[]) => Promise<void>;
   refreshPendingCount: () => void;
 }
@@ -293,13 +299,18 @@ export function useOfflineTodoOps(qc: QueryClient, userId: string): OfflineTodoO
     }
 
     if (getIsOnline()) {
+      const request = todosApi.complete(id);
+      completionsInFlight.set(id, request);
       try {
-        const server = await todosApi.complete(id);
-        updateInCaches(qc, server);
+        const server = await request;
+        // An undo may have moved the task back while this was in flight.
+        if (qc.getQueryData<Todo[]>(['todos', 'completed'])?.some((t) => t.id === id)) updateInCaches(qc, server);
         return server;
       } catch {
         enqueueTodoUpsert(completed);
         return completed;
+      } finally {
+        completionsInFlight.delete(id);
       }
     } else {
       enqueueTodoUpsert(completed);
@@ -334,6 +345,9 @@ export function useOfflineTodoOps(qc: QueryClient, userId: string): OfflineTodoO
       throw new Error('todo not found');
     }
 
+    // completeTodo reports and queues its own failure; only the order matters here.
+    await completionsInFlight.get(id)?.catch(() => {});
+
     if (hasQueuedTodo(id)) {
       enqueueTodoUpsert(reopened);
       await processSyncQueue();
@@ -353,6 +367,18 @@ export function useOfflineTodoOps(qc: QueryClient, userId: string): OfflineTodoO
       enqueueTodoUpsert(reopened);
       return reopened;
     }
+  }
+
+  // Goes through the queue rather than PUT: rapid taps coalesce into the latest
+  // snapshot, so an earlier response cannot untick a step ticked after it.
+  async function patchTodo(id: string, patch: (todo: Todo) => TodoPatch): Promise<void> {
+    await qc.cancelQueries({ queryKey: ['todos'] });
+    const todo = qc.getQueryData<Todo[]>(['todos', 'pending'])?.find((t) => t.id === id);
+    if (!todo) throw new Error(`Cannot change task ${id}: it is not in the pending list`);
+    const updated = { ...todo, ...patch(todo), updated_at: new Date().toISOString() };
+    updateInCaches(qc, updated);
+    enqueueTodoUpsert(updated);
+    if (getIsOnline()) await processSyncQueue();
   }
 
   async function reorderTodos(orderedIds: string[]): Promise<void> {
@@ -375,6 +401,7 @@ export function useOfflineTodoOps(qc: QueryClient, userId: string): OfflineTodoO
     deleteTodo,
     completeTodo,
     reopenTodo,
+    patchTodo,
     reorderTodos,
     refreshPendingCount,
   };

@@ -7,6 +7,7 @@ import { View, Text, StyleSheet, ScrollView, RefreshControl } from 'react-native
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { WifiOff } from 'lucide-react-native';
 import { colors } from '../../constants/colors';
+import { LoadState } from '../../components/ui/LoadState';
 import { Screen } from '../../components/ui/Screen';
 import { FriendRequestCard } from '../../components/friends/FriendRequestCard';
 import { BodyDoubleInvitationCard } from '../../components/bodyDouble/BodyDoubleInvitationCard';
@@ -16,17 +17,21 @@ import { formatDateTimeInTimeZone } from '../../services/timezone';
 import { useAuthStore } from '../../store/authStore';
 import { useOfflineStore } from '../../store/offlineStore';
 import { useBodyDoubleSessions } from '../../hooks/useBodyDoubleSessions';
+import { useTodayKey } from '../../hooks/useTodayKey';
+import { pendingInvitations } from '../../services/bodyDoubleVisibility';
 
 export default function InboxScreen() {
   const reduced = useReducedMotion();
   const qc = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const timezone = user?.timezone;
+  const today = useTodayKey(timezone);
   const isOnline = useOfflineStore((s) => s.isOnline);
 
   const {
     data: incoming = [],
     isLoading: friendsLoading,
+    isError: friendsFailed,
     refetch: refetchFriends,
   } = useQuery({
     queryKey: ['friends-incoming'],
@@ -37,24 +42,14 @@ export default function InboxScreen() {
   const {
     data: sessions = [],
     isLoading: sessionsLoading,
+    isError: sessionsFailed,
     refetch: refetchSessions,
   } = useBodyDoubleSessions(true, 'invitee');
 
-  // Extract pending invitations from sessions
-  const pendingInvitations = useMemo(() => {
-    return sessions.flatMap((session) =>
-      (session.invitations ?? [])
-        .filter((inv) => inv.status === 'pending' && inv.invitee_id === user?.id)
-        .map((inv) => ({
-          invitationId: inv.id,
-          sessionId: session.id,
-          username: session.requester?.username ?? 'Someone',
-          taskTitle: session.todo?.title,
-          message: session.message,
-          scheduledAt: session.scheduled_at,
-        }))
-    );
-  }, [sessions, user?.id]);
+  const invitations = useMemo(
+    () => pendingInvitations(sessions, today, user?.id, timezone),
+    [sessions, today, user?.id, timezone]
+  );
 
   const acceptFriendMutation = useMutation({
     mutationFn: friendsApi.accept,
@@ -94,7 +89,8 @@ export default function InboxScreen() {
   });
 
   const isLoading = friendsLoading || sessionsLoading;
-  const hasContent = incoming.length > 0 || pendingInvitations.length > 0;
+  const failed = friendsFailed || sessionsFailed;
+  const hasContent = incoming.length > 0 || invitations.length > 0;
 
   return (
     <Screen>
@@ -121,7 +117,17 @@ export default function InboxScreen() {
             </View>
           ) : null}
 
-          {!hasContent && !isLoading && isOnline && (
+          {failed && isOnline ? (
+            <LoadState
+              title="Couldn't load everything in your inbox"
+              onRetry={() => {
+                refetchFriends();
+                refetchSessions();
+              }}
+            />
+          ) : null}
+
+          {!hasContent && !isLoading && !failed && isOnline && (
             <View style={styles.emptyContainer}>
               <Text style={styles.emptyTitle}>All clear!</Text>
               <Text style={styles.emptySub}>
@@ -130,42 +136,42 @@ export default function InboxScreen() {
             </View>
           )}
 
-          {pendingInvitations.length > 0 && (
-            <Section title={`Body Double Invitations (${pendingInvitations.length})`}>
-              {pendingInvitations.map((inv) => (
+          {invitations.length > 0 && (
+            <Section title={`Body Double Invitations (${invitations.length})`}>
+              {invitations.map(({ session, invitation }) => (
                 <Animated.View
-                  key={inv.invitationId}
+                  key={invitation.id}
                   entering={reduced ? gentleEnter : rowEnter}
                   exiting={reduced ? gentleExit : disclosureExit}
                   layout={reduced ? gentleLayout : listLayout}
                 >
                   <BodyDoubleInvitationCard
-                    username={inv.username}
-                    taskTitle={inv.taskTitle}
-                    message={inv.message}
-                    scheduledAt={formatDateTimeInTimeZone(inv.scheduledAt, timezone, {
+                    username={session.requester?.username ?? 'Someone'}
+                    taskTitle={session.todo?.title}
+                    message={session.message}
+                    scheduledAt={formatDateTimeInTimeZone(session.scheduled_at, timezone, {
                       weekday: 'short',
                       month: 'short',
                       day: 'numeric',
                       hour: 'numeric',
                       minute: '2-digit',
                     })}
-                    loading={respondMutation.isPending}
+                    disabled={respondMutation.isPending || !isOnline}
                     onAccept={() =>
                       respondMutation.mutate({
-                        invitationId: inv.invitationId,
+                        invitationId: invitation.id,
                         status: 'accepted',
                       })
                     }
                     onMaybe={() =>
                       respondMutation.mutate({
-                        invitationId: inv.invitationId,
+                        invitationId: invitation.id,
                         status: 'maybe',
                       })
                     }
                     onDecline={() =>
                       respondMutation.mutate({
-                        invitationId: inv.invitationId,
+                        invitationId: invitation.id,
                         status: 'declined',
                       })
                     }
@@ -237,7 +243,7 @@ function IncomingRequestRow({
 }
 
 const styles = StyleSheet.create({
-  list: { paddingHorizontal: 16, paddingBottom: 40, paddingTop: 8 },
+  list: { paddingHorizontal: 16, paddingBottom: 40, paddingTop: 0 },
   section: { marginBottom: 8 },
   sectionHeader: {
     fontSize: 13,
@@ -245,8 +251,8 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
-    marginTop: 20,
-    marginBottom: 10,
+    marginTop: 12,
+    marginBottom: 8,
   },
   emptyContainer: {
     alignItems: 'center',

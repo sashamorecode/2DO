@@ -71,9 +71,9 @@ const CelebrationOverlay = forwardRef<CelebrationOverlayRef>((_, ref) => {
     timers.current.add(timer);
   } }), []);
 
-  return <View ref={root} collapsable={false} pointerEvents="none" accessible={false}
+  return <View ref={root} collapsable={false} accessible={false}
     accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-    style={styles.overlay} onLayout={() => root.current?.measureInWindow((x, y) => { origin.current = { x, y }; })}>
+    style={[styles.overlay, { pointerEvents: 'none' }]} onLayout={() => root.current?.measureInWindow((x, y) => { origin.current = { x, y }; })}>
     {flights.map(flight => <GiftFlight key={flight.id} task={flight} viewportWidth={width} viewportHeight={height} />)}
   </View>;
 });
