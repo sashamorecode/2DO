@@ -1,6 +1,5 @@
 import React, { useRef } from 'react';
-import { View, Text, TouchableOpacity, Pressable, StyleSheet } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { Animated, View, Text, TouchableOpacity, Pressable, StyleSheet } from 'react-native';
 import { CheckCircle2, RotateCcw, Lock } from 'lucide-react-native';
 import { colors } from '../../constants/colors';
 import { control, font, icon, radius, space } from '../../constants/layout';

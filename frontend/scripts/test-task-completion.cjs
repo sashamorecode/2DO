@@ -11,7 +11,7 @@ function setup(measure, failCelebration = false, reducedMotion = false) {
   const module = {exports:{}};
   vm.runInNewContext(source, {module,exports:module.exports,setTimeout:fn=>{timers.set(++timerId,fn);return timerId},clearTimeout:id=>timers.delete(id),require:name=>{
     if(name==='react')return {...react,default:react};
-    if(name==='react-native')return {View:'View',Text:'Text',TouchableOpacity:'TouchableOpacity',ActivityIndicator:'ActivityIndicator',StyleSheet:{create:x=>x}};
+    if(name==='react-native')return {Animated:{View:'Animated.View'},View:'View',Text:'Text',TouchableOpacity:'TouchableOpacity',ActivityIndicator:'ActivityIndicator',StyleSheet:{create:x=>x}};
     if(name.includes('/useReducedMotion'))return {useReducedMotion:()=>reducedMotion};
     if(name.includes('/Celebration'))return {celebrate:()=>{if(failCelebration)throw Error('overlay unavailable');celebrations++}};
     if(name.includes('/ContainerTransform'))return {useExpandingCard:()=>({pressHandlers:{}})};

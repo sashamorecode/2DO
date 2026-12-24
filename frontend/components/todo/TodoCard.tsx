@@ -1,6 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, Pressable, StyleSheet } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { Animated, View, Text, TouchableOpacity, Pressable, StyleSheet } from 'react-native';
 import { Lock } from 'lucide-react-native';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { colors } from '../../constants/colors';
