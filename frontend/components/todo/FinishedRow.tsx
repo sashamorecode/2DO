@@ -5,7 +5,7 @@ import { colors } from '../../constants/colors';
 import { control, font, icon, radius, space } from '../../constants/layout';
 import { Todo } from '../../services/todos.api';
 import { TagChip } from './TagChip';
-import { useExpandingCard } from '../ui/ContainerTransform';
+import { CardLead, useExpandingCard } from '../ui/ContainerTransform';
 import { formatDateTimeInTimeZone } from '../../services/timezone';
 import { useAuthStore } from '../../store/authStore';
 
@@ -39,7 +39,7 @@ export function FinishedRow({ todo, onReopen, onPress, ownerLabel }: Props) {
         unstable_pressDelay={60}
         disabled={!onPress}
       >
-        <CheckCircle2 size={icon.md} color={colors.success} strokeWidth={2.2} />
+        <CardLead><CheckCircle2 size={icon.md} color={colors.success} strokeWidth={2.2} /></CardLead>
         <View style={styles.content}>
           <View style={styles.titleRow}>
             <Text style={styles.title} numberOfLines={2}>

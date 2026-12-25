@@ -11,7 +11,7 @@ import { DateLabels } from './DateLabels';
 import { TagChip } from './TagChip';
 import { Button } from '../ui/Button';
 import { CheckBox } from '../ui/CheckBox';
-import { useExpandingCard } from '../ui/ContainerTransform';
+import { CardLead, useExpandingCard } from '../ui/ContainerTransform';
 import { CompletionButton } from '../completion/CompletionButton';
 import { celebrate } from '../completion/Celebration';
 
@@ -87,7 +87,7 @@ export function TodoCard({
 
   const contents = (<>
     <View style={styles.row}>
-      {!readOnly ? <CompletionButton color={PRIORITIES[todo.priority].color} disabled={completing || !onComplete} onComplete={handleComplete} accessibilityLabel={`Complete ${todo.title}`} /> : null}
+      {!readOnly ? <CardLead><CompletionButton color={PRIORITIES[todo.priority].color} disabled={completing || !onComplete} onComplete={handleComplete} accessibilityLabel={`Complete ${todo.title}`} /></CardLead> : null}
       <Pressable
         style={[styles.content, readOnly && styles.contentReadOnly]}
         onPress={() => expand(() => onPress?.(todo))}

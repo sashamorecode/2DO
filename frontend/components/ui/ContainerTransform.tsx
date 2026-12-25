@@ -166,6 +166,14 @@ export function DetailPart({ order, children }: { order: 'title' | keyof typeof 
   return <Animated.View style={style}>{children}</Animated.View>;
 }
 
+const LeadOpacity = createContext<Animated.AnimatedInterpolation<number> | number>(1);
+
+/** The tick box or icon before a card's title. The form has no room for it, so it
+ * fades as the title moves over, instead of sliding off the edge. */
+export function CardLead({ children }: { children: React.ReactNode }) {
+  return <Animated.View style={{ opacity: useContext(LeadOpacity) }}>{children}</Animated.View>;
+}
+
 export function useContainerTransform(bottomInset: number) {
   const reducedMotion = useReducedMotion();
   const pathname = usePathname();
@@ -359,7 +367,9 @@ const MovingCard = memo(function MovingCard({ flight }: {
       }]}>
         <Animated.View style={[StyleSheet.absoluteFill, styles.outline, { borderColor: card.borderColor, opacity: range(motion.card, 0, 0.08, 1, 0) }]} />
         <Animated.View style={{ transform: [{ translateX: range(motion.card, 0.04, 0.26, 0, titleLeft) }] }}>
-          {card.content}
+          <LeadOpacity.Provider value={titleLeft ? range(motion.card, 0.04, 0.16, 1, 0) : 1}>
+            {card.content}
+          </LeadOpacity.Provider>
         </Animated.View>
       </Animated.View>
     </View>
@@ -371,7 +381,7 @@ const styles = StyleSheet.create({
   scrim: { backgroundColor: '#000' },
   window: { overflow: 'hidden', borderTopLeftRadius: radius.md, borderTopRightRadius: radius.md },
   sheet: { overflow: 'hidden', borderBottomLeftRadius: radius.md, borderBottomRightRadius: radius.md, backgroundColor: colors.bg },
-  content: { position: 'absolute', top: 0, overflow: 'hidden' },
+  content: { position: 'absolute', top: 0 },
   outline: { borderWidth: 1, borderRadius: radius.md },
   // The moving surface draws the card's background and border.
   bare: { backgroundColor: 'transparent', borderColor: 'transparent', marginBottom: 0 },
