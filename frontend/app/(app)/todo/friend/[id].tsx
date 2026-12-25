@@ -7,7 +7,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import {
   CalendarDays,
@@ -23,7 +23,8 @@ import { Screen } from '../../../../components/ui/Screen';
 import { Avatar } from '../../../../components/ui/Avatar';
 import { PriorityBadge } from '../../../../components/todo/PriorityBadge';
 import { TagChip } from '../../../../components/todo/TagChip';
-import { feedApi } from '../../../../services/feed.api';
+import { DetailPart } from '../../../../components/ui/ContainerTransform';
+import { feedApi, FriendFeedItem } from '../../../../services/feed.api';
 import {
   formatDateTimeInTimeZone,
   formatTodoDateInTimeZone,
@@ -32,12 +33,22 @@ import { useAuthStore } from '../../../../store/authStore';
 
 export default function FriendTodoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const qc = useQueryClient();
   const timezone = useAuthStore((s) => s.user?.timezone);
 
   const { data, isLoading, isError, error, refetch, isRefetching } = useQuery({
     queryKey: ['friend-todo', id],
     queryFn: () => feedApi.getTodo(id!),
     enabled: !!id,
+    // The row already has the public fields. Keep checking access on the server.
+    placeholderData: () => {
+      for (const status of ['pending', 'completed']) {
+        for (const { user, todos } of qc.getQueryData<FriendFeedItem[]>(['feed', status]) ?? []) {
+          const todo = todos.find((item) => item.id === id);
+          if (todo) return { todo, owner: user };
+        }
+      }
+    },
   });
 
   if (isLoading) {
@@ -85,80 +96,86 @@ export default function FriendTodoScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.ownerRow}>
-          <Avatar username={ownerName} size={avatar.md} />
-          <View style={styles.ownerTextBlock}>
-            <Text style={styles.ownerLabel}>Shared by</Text>
-            <Text style={styles.ownerName}>{ownerName}</Text>
+        <DetailPart name="title">
+          <View style={styles.ownerRow}>
+            <Avatar username={ownerName} size={avatar.md} />
+            <View style={styles.ownerTextBlock}>
+              <Text style={styles.ownerLabel}>Shared by</Text>
+              <Text style={styles.ownerName}>{ownerName}</Text>
+            </View>
+            <View style={styles.readOnlyBadge}>
+              <Eye size={icon.xs} color={colors.accentLight} strokeWidth={2.5} />
+              <Text style={styles.readOnlyText}>Read-only</Text>
+            </View>
           </View>
-          <View style={styles.readOnlyBadge}>
-            <Eye size={icon.xs} color={colors.accentLight} strokeWidth={2.5} />
-            <Text style={styles.readOnlyText}>Read-only</Text>
-          </View>
-        </View>
+        </DetailPart>
 
-        <View style={styles.card}>
-          <Text style={styles.title}>{todo.title}</Text>
+        <DetailPart name="title">
+          <View style={styles.card}>
+            <Text style={styles.title}>{todo.title}</Text>
 
-          <View style={styles.badgeRow}>
-            <PriorityBadge priority={todo.priority} />
-            {todo.status === 'completed' ? (
-              <View style={styles.doneBadge}>
-                <CheckCircle2 size={icon.xs} color={colors.success} strokeWidth={2.5} />
-                <Text style={styles.doneText}>Completed</Text>
+            <View style={styles.badgeRow}>
+              <PriorityBadge priority={todo.priority} />
+              {todo.status === 'completed' ? (
+                <View style={styles.doneBadge}>
+                  <CheckCircle2 size={icon.xs} color={colors.success} strokeWidth={2.5} />
+                  <Text style={styles.doneText}>Completed</Text>
+                </View>
+              ) : null}
+            </View>
+
+            {todo.description ? (
+              <Text style={styles.description}>{todo.description}</Text>
+            ) : (
+              <Text style={styles.placeholder}>No description provided.</Text>
+            )}
+
+            {todo.tags.length > 0 ? (
+              <View style={styles.tagsRow}>
+                {todo.tags.map((tag) => (
+                  <TagChip key={tag.id} tag={tag} />
+                ))}
               </View>
             ) : null}
           </View>
+        </DetailPart>
 
-          {todo.description ? (
-            <Text style={styles.description}>{todo.description}</Text>
-          ) : (
-            <Text style={styles.placeholder}>No description provided.</Text>
-          )}
-
-          {todo.tags.length > 0 ? (
-            <View style={styles.tagsRow}>
-              {todo.tags.map((tag) => (
-                <TagChip key={tag.id} tag={tag} />
-              ))}
-            </View>
-          ) : null}
-        </View>
-
-        <View style={styles.card}>
-          <InfoRow
-            icon={<Clock size={icon.sm} color={colors.textMuted} strokeWidth={2.2} />}
-            label="Due date"
-            value={dueText}
-            fallback="No due date"
-          />
-          <InfoRow
-            icon={<CalendarDays size={icon.sm} color={colors.textMuted} strokeWidth={2.2} />}
-            label="Do date"
-            value={doText}
-            fallback="No do date"
-          />
-          {steps.length > 0 ? (
-            <View style={styles.stepsSection}>
-              <Text style={styles.infoLabel}>Steps</Text>
-              {steps.map((step) => (
-                <View key={step.id} style={styles.stepRow}>
-                  <CheckBox checked={step.completed} />
-                  <Text style={[styles.stepName, step.completed && styles.stepNameCompleted]}>
-                    {step.name}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-          {completedText ? (
+        <DetailPart name="dates">
+          <View style={styles.card}>
             <InfoRow
-              icon={<CheckCircle2 size={icon.sm} color={colors.success} strokeWidth={2.2} />}
-              label="Completed"
-              value={completedText}
+              icon={<Clock size={icon.sm} color={colors.textMuted} strokeWidth={2.2} />}
+              label="Due date"
+              value={dueText}
+              fallback="No due date"
             />
-          ) : null}
-        </View>
+            <InfoRow
+              icon={<CalendarDays size={icon.sm} color={colors.textMuted} strokeWidth={2.2} />}
+              label="Do date"
+              value={doText}
+              fallback="No do date"
+            />
+            {steps.length > 0 ? (
+              <View style={styles.stepsSection}>
+                <Text style={styles.infoLabel}>Steps</Text>
+                {steps.map((step) => (
+                  <View key={step.id} style={styles.stepRow}>
+                    <CheckBox checked={step.completed} />
+                    <Text style={[styles.stepName, step.completed && styles.stepNameCompleted]}>
+                      {step.name}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            {completedText ? (
+              <InfoRow
+                icon={<CheckCircle2 size={icon.sm} color={colors.success} strokeWidth={2.2} />}
+                label="Completed"
+                value={completedText}
+              />
+            ) : null}
+          </View>
+        </DetailPart>
       </ScrollView>
     </Screen>
   );

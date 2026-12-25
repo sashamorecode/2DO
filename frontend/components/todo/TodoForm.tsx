@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 import { useFocusEffect } from 'expo-router';
+import { useIsFocused } from '@react-navigation/native';
 import { useForm, Controller } from 'react-hook-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -26,6 +27,7 @@ import { completionExit } from '../completion/CompletionLayout';
 import { Priority, PRIORITIES, PRIORITY_ORDER } from '../../constants/priorities';
 import { CheckBox } from '../ui/CheckBox';
 import { Chip } from '../ui/Chip';
+import { DetailPart } from '../ui/ContainerTransform';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
 import { KeyboardAwareScrollView } from '../ui/KeyboardAwareScrollView';
@@ -132,6 +134,7 @@ export function TodoForm({
   suspendAutoSaveRef,
 }: Props) {
   const reducedMotion = useReducedMotion();
+  const focused = useIsFocused();
   const layout = Platform.OS === 'web' ? undefined : reducedMotion ? gentleLayout : listLayout;
   const timezone = useAuthStore((s) => s.user?.timezone);
   const userId = useAuthStore((s) => s.user?.id) ?? '';
@@ -354,272 +357,284 @@ export function TodoForm({
 
   return (
     <KeyboardAwareScrollView style={styles.container}>
-      <Controller
-        control={control}
-        name="title"
-        render={({ field: { onChange, value, ref } }) => (
-          <Input
-            ref={ref}
-            editable={!saving}
-            label="Title"
-            value={value}
-            onChangeText={onChange}
-            placeholder="What needs to be done?"
-            error={errors.title?.message}
-          />
-        )}
-      />
-
-      <Controller
-        control={control}
-        name="priority"
-        render={({ field: { onChange, value } }) => (
-          <View style={styles.priorityRow} accessibilityRole="radiogroup" accessibilityLabel="Importance">
-            {PRIORITY_ORDER.map((p) => {
-              const { color, label } = PRIORITIES[p];
-              const selected = value === p;
-              return (
-                <TouchableOpacity
-                  disabled={saving}
-                  key={p}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
-                  style={[styles.priorityBtn, selected && { ...tint(color), borderColor: color }]}
-                  onPress={() => onChange(p)}
-                >
-                  <Text style={[styles.priorityLabel, { color }]}>{selected ? `✓ ${label}` : label}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        )}
-      />
-
-      <DateTimeField
-        disabled={saving}
-        label="Do date"
-        date={watch('plannedAt')}
-        hasTime={watch('plannedHasTime')}
-        onDate={(d) => setValue('plannedAt', d, { shouldDirty: true })}
-        onHasTime={(b) => setValue('plannedHasTime', b, { shouldDirty: true })}
-        onClear={() => {
-          setValue('plannedAt', null, { shouldDirty: true });
-          setValue('plannedHasTime', false, { shouldDirty: true });
-        }}
-      />
-
-      <DateTimeField
-        disabled={saving}
-        label="Due date"
-        date={watch('deadline')}
-        hasTime={watch('deadlineHasTime')}
-        onDate={(d) => setValue('deadline', d, { shouldDirty: true })}
-        onHasTime={(b) => setValue('deadlineHasTime', b, { shouldDirty: true })}
-        onClear={() => {
-          setValue('deadline', null, { shouldDirty: true });
-          setValue('deadlineHasTime', false, { shouldDirty: true });
-        }}
-      />
-
-      {/* Leave resizing containers unanimated so keyboard reveal sees one final content-size change. */}
-      <View style={styles.stepsSection}>
-        <LayoutAnimationConfig skipEntering>
-          <View style={styles.stepsList}>
-            {steps.map((step) => (
-              <Animated.View
-                key={step.key}
-                entering={Platform.OS === 'web' ? undefined : reducedMotion ? gentleEnter : rowEnter}
-                exiting={Platform.OS === 'web' ? undefined : reducedMotion ? gentleExit : completionExit}
-                layout={layout}
-                style={styles.stepRow}
-              >
-                <TouchableOpacity
-                  disabled={saving}
-                  accessibilityRole="checkbox"
-                  accessibilityLabel={step.name.trim() || 'Step'}
-                  accessibilityState={{ checked: step.completed }}
-                  hitSlop={{ left: 12 }}
-                  style={styles.stepToggle}
-                  onPress={() => updateStep(step.key, { completed: !step.completed })}
-                >
-                  <CheckBox checked={step.completed} />
-                </TouchableOpacity>
-                <TextInput
-                  editable={!saving}
-                  accessibilityLabel="Step name"
-                  value={step.name}
-                  onChangeText={(name) => updateStep(step.key, { name })}
-                  autoFocus={step.key === newStepKey.current}
-                  returnKeyType="next"
-                  blurOnSubmit={false}
-                  onSubmitEditing={() => { if (step.name.trim()) addStep(); }}
-                  placeholder="One small action"
-                  placeholderTextColor={colors.textMuted}
-                  style={[styles.stepInput, step.completed && styles.stepInputCompleted]}
-                />
-                <TouchableOpacity
-                  disabled={saving}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Delete step${step.name.trim() ? `: ${step.name.trim()}` : ''}`}
-                  style={styles.stepDelete}
-                  onPress={() => setValue(
-                    'steps',
-                    getValues('steps').filter((row) => row.key !== step.key),
-                    { shouldDirty: true }
-                  )}
-                >
-                  <X size={icon.sm} color={colors.textDim} strokeWidth={2.2} />
-                </TouchableOpacity>
-              </Animated.View>
-            ))}
-            <Animated.View layout={layout}>
-              <TouchableOpacity disabled={saving} accessibilityRole="button" style={styles.addStepBtn} onPress={addStep}>
-                <Plus size={icon.sm} color={colors.accentLight} strokeWidth={2.2} />
-                <Text style={styles.addStepText}>{steps.length ? 'Add step' : 'Break it into small steps'}</Text>
-              </TouchableOpacity>
-            </Animated.View>
-          </View>
-        </LayoutAnimationConfig>
-      </View>
-
-      <TouchableOpacity
-        accessibilityRole="button"
-        accessibilityState={{ expanded: showMore }}
-        onPress={() => setShowMore((v) => !v)}
-        style={styles.moreToggle}
-      >
-        <Text style={styles.moreText}>Notes, tags and privacy</Text>
-        {showMore ? <ChevronUp size={icon.md} color={colors.textMuted} /> : <ChevronDown size={icon.md} color={colors.textMuted} />}
-      </TouchableOpacity>
-
-      {showMore ? (
-        <View>
-          <Controller
-            control={control}
-            name="description"
-            render={({ field: { onChange, value, ref } }) => (
-              <Input
-                ref={ref}
-                editable={!saving}
-                label="Notes"
-                value={value}
-                onChangeText={onChange}
-                placeholder="More details..."
-                multiline
-                style={{ minHeight: 64, textAlignVertical: 'top' }}
-              />
-            )}
-          />
-
-          <Text style={styles.label}>Tags</Text>
-          <View style={styles.tagsPanel}>
-            {tagsQuery.isLoading ? (
-              <ActivityIndicator size="small" color={colors.accent} />
-            ) : (
-              <View style={styles.tagsWrap}>
-                {tagsQuery.data && tagsQuery.data.length > 0 ? (
-                  tagsQuery.data.map((tag) => {
-                    const selected = selectedTagIds.includes(tag.id);
-                    return (
-                      <Chip
-                        key={tag.id}
-                        disabled={saving}
-                        accessibilityRole="checkbox"
-                        label={tag.name}
-                        color={tag.color}
-                        selected={selected}
-                        onPress={() => toggleTag(tag.id)}
-                      />
-                    );
-                  })
-                ) : (
-                  <Text style={styles.hint}>No tags yet.</Text>
-                )}
-
-                <Chip disabled={saving} label={showTagCreator ? 'Cancel' : '+ New tag'} onPress={() => setShowTagCreator((v) => !v)} />
-              </View>
-            )}
-
-            {showTagCreator ? (
-              <Animated.View
-                entering={Platform.OS === 'web' ? undefined : reducedMotion ? gentleEnter : disclosureEnter}
-                exiting={Platform.OS === 'web' ? undefined : reducedMotion ? gentleExit : disclosureExit}
-                style={styles.tagCreatorCard}
-              >
-                <Input
-                  editable={!saving}
-                  label="Tag name"
-                  value={newTagName}
-                  onChangeText={setNewTagName}
-                  placeholder="e.g. School, Work, Health"
-                />
-                <Text style={styles.label}>Color</Text>
-                <View style={styles.colorRow}>
-                  {TAG_COLOR_OPTIONS.map((color, index) => {
-                    const active = color === newTagColor;
-                    return (
-                      <TouchableOpacity
-                        disabled={saving}
-                        key={color}
-                        onPress={() => setNewTagColor(color)}
-                        accessibilityRole="radio"
-                        accessibilityLabel={TAG_COLOR_NAMES[index]}
-                        accessibilityState={{ checked: active }}
-                        style={styles.colorTarget}
-                      >
-                        <View style={[styles.colorSwatch, { backgroundColor: color, borderColor: active ? colors.text : colors.border }]}>
-                          {active ? <Check size={icon.sm} color={colors.onAccent} /> : null}
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-                <Button
-                  title="Add Tag"
-                  disabled={saving}
-                  onPress={createTag}
-                  loading={createTagMutation.isPending}
-                  style={styles.addTagBtn}
-                />
-              </Animated.View>
-            ) : null}
-          </View>
-
-          <Controller
-            control={control}
-            name="isPrivate"
-            render={({ field: { onChange, value } }) => (
-              <View style={styles.privateRow}>
-                <Lock size={icon.md} color={value ? colors.accentLight : colors.textDim} strokeWidth={2.2} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.privateLabel}>Private</Text>
-                  <Text style={styles.hint}>
-                    Hide from friends. They won't see this task or be notified about it.
-                  </Text>
-                </View>
-                <Switch
-                  disabled={saving}
-                  accessibilityLabel="Private task"
-                  accessibilityHint="Hides this task from friends and turns off friend notifications for it."
-                  value={value}
-                  onValueChange={onChange}
-                  trackColor={{ false: colors.border, true: colors.accent }}
-                />
-              </View>
-            )}
-          />
-        </View>
-      ) : null}
-
-      <Animated.View layout={layout}>
-        <Button
-          title={submitLabel}
-          disabled={createTagMutation.isPending}
-          onPress={handleSubmit(submit)}
-          loading={loading || saving || isSubmitting}
-          style={styles.submitBtn}
+      <DetailPart name="title">
+        <Controller
+          control={control}
+          name="title"
+          render={({ field: { onChange, value, ref } }) => (
+            <Input
+              ref={ref}
+              editable={!saving}
+              label="Title"
+              value={value}
+              onChangeText={onChange}
+              placeholder="What needs to be done?"
+              error={errors.title?.message}
+            />
+          )}
         />
-      </Animated.View>
+      </DetailPart>
+
+      <DetailPart name="priority">
+        <Controller
+          control={control}
+          name="priority"
+          render={({ field: { onChange, value } }) => (
+            <View style={styles.priorityRow} accessibilityRole="radiogroup" accessibilityLabel="Importance">
+              {PRIORITY_ORDER.map((p) => {
+                const { color, label } = PRIORITIES[p];
+                const selected = value === p;
+                return (
+                  <TouchableOpacity
+                    disabled={saving}
+                    key={p}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: selected }}
+                    style={[styles.priorityBtn, selected && { ...tint(color), borderColor: color }]}
+                    onPress={() => onChange(p)}
+                  >
+                    <Text style={[styles.priorityLabel, { color }]}>{selected ? `✓ ${label}` : label}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
+        />
+      </DetailPart>
+
+      <DetailPart name="dates">
+        <DateTimeField
+          disabled={saving}
+          label="Do date"
+          date={watch('plannedAt')}
+          hasTime={watch('plannedHasTime')}
+          onDate={(d) => setValue('plannedAt', d, { shouldDirty: true })}
+          onHasTime={(b) => setValue('plannedHasTime', b, { shouldDirty: true })}
+          onClear={() => {
+            setValue('plannedAt', null, { shouldDirty: true });
+            setValue('plannedHasTime', false, { shouldDirty: true });
+          }}
+        />
+
+        <DateTimeField
+          disabled={saving}
+          label="Due date"
+          date={watch('deadline')}
+          hasTime={watch('deadlineHasTime')}
+          onDate={(d) => setValue('deadline', d, { shouldDirty: true })}
+          onHasTime={(b) => setValue('deadlineHasTime', b, { shouldDirty: true })}
+          onClear={() => {
+            setValue('deadline', null, { shouldDirty: true });
+            setValue('deadlineHasTime', false, { shouldDirty: true });
+          }}
+        />
+      </DetailPart>
+
+      <DetailPart name="steps">
+        {/* Leave resizing containers unanimated so keyboard reveal sees one final content-size change. */}
+        <View style={styles.stepsSection}>
+          <LayoutAnimationConfig skipEntering>
+            <View style={styles.stepsList}>
+              {steps.map((step) => (
+                <Animated.View
+                  key={step.key}
+                  entering={Platform.OS === 'web' ? undefined : reducedMotion ? gentleEnter : rowEnter}
+                  exiting={Platform.OS === 'web' ? undefined : reducedMotion ? gentleExit : completionExit}
+                  layout={layout}
+                  style={styles.stepRow}
+                >
+                  <TouchableOpacity
+                    disabled={saving}
+                    accessibilityRole="checkbox"
+                    accessibilityLabel={step.name.trim() || 'Step'}
+                    accessibilityState={{ checked: step.completed }}
+                    hitSlop={{ left: 12 }}
+                    style={styles.stepToggle}
+                    onPress={() => updateStep(step.key, { completed: !step.completed })}
+                  >
+                    <CheckBox checked={step.completed} />
+                  </TouchableOpacity>
+                  <TextInput
+                    editable={!saving}
+                    accessibilityLabel="Step name"
+                    value={step.name}
+                    onChangeText={(name) => updateStep(step.key, { name })}
+                    autoFocus={step.key === newStepKey.current}
+                    returnKeyType="next"
+                    blurOnSubmit={false}
+                    onSubmitEditing={() => { if (step.name.trim()) addStep(); }}
+                    placeholder="One small action"
+                    placeholderTextColor={colors.textMuted}
+                    style={[styles.stepInput, step.completed && styles.stepInputCompleted]}
+                  />
+                  <TouchableOpacity
+                    disabled={saving}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete step${step.name.trim() ? `: ${step.name.trim()}` : ''}`}
+                    style={styles.stepDelete}
+                    onPress={() => setValue(
+                      'steps',
+                      getValues('steps').filter((row) => row.key !== step.key),
+                      { shouldDirty: true }
+                    )}
+                  >
+                    <X size={icon.sm} color={colors.textDim} strokeWidth={2.2} />
+                  </TouchableOpacity>
+                </Animated.View>
+              ))}
+              <Animated.View layout={layout}>
+                <TouchableOpacity disabled={saving} accessibilityRole="button" style={styles.addStepBtn} onPress={addStep}>
+                  <Plus size={icon.sm} color={colors.accentLight} strokeWidth={2.2} />
+                  <Text style={styles.addStepText}>{steps.length ? 'Add step' : 'Break it into small steps'}</Text>
+                </TouchableOpacity>
+              </Animated.View>
+            </View>
+          </LayoutAnimationConfig>
+        </View>
+      </DetailPart>
+
+      <DetailPart name="notes">
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showMore }}
+          onPress={() => setShowMore((v) => !v)}
+          style={styles.moreToggle}
+        >
+          <Text style={styles.moreText}>Notes, tags and privacy</Text>
+          {showMore ? <ChevronUp size={icon.md} color={colors.textMuted} /> : <ChevronDown size={icon.md} color={colors.textMuted} />}
+        </TouchableOpacity>
+
+        {showMore ? (
+          <View>
+            <Controller
+              control={control}
+              name="description"
+              render={({ field: { onChange, value, ref } }) => (
+                <Input
+                  ref={ref}
+                  editable={!saving}
+                  label="Notes"
+                  value={value}
+                  onChangeText={onChange}
+                  placeholder="More details..."
+                  multiline
+                  style={{ minHeight: 64, textAlignVertical: 'top' }}
+                />
+              )}
+            />
+
+            <Text style={styles.label}>Tags</Text>
+            <View style={styles.tagsPanel}>
+              {tagsQuery.isLoading ? (
+                <ActivityIndicator size="small" color={colors.accent} />
+              ) : (
+                <View style={styles.tagsWrap}>
+                  {tagsQuery.data && tagsQuery.data.length > 0 ? (
+                    tagsQuery.data.map((tag) => {
+                      const selected = selectedTagIds.includes(tag.id);
+                      return (
+                        <Chip
+                          key={tag.id}
+                          disabled={saving}
+                          accessibilityRole="checkbox"
+                          label={tag.name}
+                          color={tag.color}
+                          selected={selected}
+                          onPress={() => toggleTag(tag.id)}
+                        />
+                      );
+                    })
+                  ) : (
+                    <Text style={styles.hint}>No tags yet.</Text>
+                  )}
+
+                  <Chip disabled={saving} label={showTagCreator ? 'Cancel' : '+ New tag'} onPress={() => setShowTagCreator((v) => !v)} />
+                </View>
+              )}
+
+              {showTagCreator ? (
+                <Animated.View
+                  entering={Platform.OS === 'web' ? undefined : reducedMotion ? gentleEnter : disclosureEnter}
+                  exiting={Platform.OS === 'web' ? undefined : reducedMotion ? gentleExit : disclosureExit}
+                  style={styles.tagCreatorCard}
+                >
+                  <Input
+                    editable={!saving}
+                    label="Tag name"
+                    value={newTagName}
+                    onChangeText={setNewTagName}
+                    placeholder="e.g. School, Work, Health"
+                  />
+                  <Text style={styles.label}>Color</Text>
+                  <View style={styles.colorRow}>
+                    {TAG_COLOR_OPTIONS.map((color, index) => {
+                      const active = color === newTagColor;
+                      return (
+                        <TouchableOpacity
+                          disabled={saving}
+                          key={color}
+                          onPress={() => setNewTagColor(color)}
+                          accessibilityRole="radio"
+                          accessibilityLabel={TAG_COLOR_NAMES[index]}
+                          accessibilityState={{ checked: active }}
+                          style={styles.colorTarget}
+                        >
+                          <View style={[styles.colorSwatch, { backgroundColor: color, borderColor: active ? colors.text : colors.border }]}>
+                            {active ? <Check size={icon.sm} color={colors.onAccent} /> : null}
+                          </View>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                  <Button
+                    title="Add Tag"
+                    disabled={saving}
+                    onPress={createTag}
+                    loading={createTagMutation.isPending}
+                    style={styles.addTagBtn}
+                  />
+                </Animated.View>
+              ) : null}
+            </View>
+
+            <Controller
+              control={control}
+              name="isPrivate"
+              render={({ field: { onChange, value } }) => (
+                <View style={styles.privateRow}>
+                  <Lock size={icon.md} color={value ? colors.accentLight : colors.textDim} strokeWidth={2.2} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.privateLabel}>Private</Text>
+                    <Text style={styles.hint}>
+                      Hide from friends. They won't see this task or be notified about it.
+                    </Text>
+                  </View>
+                  <Switch
+                    disabled={saving}
+                    accessibilityLabel="Private task"
+                    accessibilityHint="Hides this task from friends and turns off friend notifications for it."
+                    value={value}
+                    onValueChange={onChange}
+                    trackColor={{ false: colors.border, true: colors.accent }}
+                  />
+                </View>
+              )}
+            />
+          </View>
+        ) : null}
+      </DetailPart>
+
+      <DetailPart name="save">
+        <Animated.View layout={layout}>
+          <Button
+            title={submitLabel}
+            disabled={createTagMutation.isPending}
+            onPress={handleSubmit(submit)}
+            loading={loading || (focused && (saving || isSubmitting))}
+            style={styles.submitBtn}
+          />
+        </Animated.View>
+      </DetailPart>
     </KeyboardAwareScrollView>
   );
 }

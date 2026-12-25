@@ -7,7 +7,7 @@ import { font, space } from '../../constants/layout';
 import { AnimatedTabIcon } from '../../components/ui/AnimatedTabIcon';
 import { BackButton } from '../../components/ui/BackButton';
 import { CommitBadge } from '../../components/ui/CommitBadge';
-import { ContainerTransform } from '../../components/ui/ContainerTransform';
+import { DetailMotion, useContainerTransform } from '../../components/ui/ContainerTransform';
 import { useTodoReminderSync } from '../../hooks/useTodoReminderSync';
 import { useDynamicAppIcon } from '../../hooks/useDynamicAppIcon';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -38,11 +38,18 @@ export default function AppLayout() {
   // inset to the tab bar height/padding so the tab buttons stay tappable.
   const insets = useSafeAreaInsets();
   const tabBarHeight = 58 + insets.bottom;
+  const { flight, overlay } = useContainerTransform(tabBarHeight);
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Tabs
         initialRouteName="index"
-        screenOptions={{
+        screenLayout={({ route, children }) => (
+          <DetailMotion.Provider value={flight?.card && flight.detail === route.name ? flight.clock : null}>
+            {children}
+          </DetailMotion.Provider>
+        )}
+        screenOptions={({ route }) => ({
+          ...(flight?.detail === route.name && { sceneStyleInterpolator: () => ({ sceneStyle: flight.detailStyle }) }),
           tabBarHideOnKeyboard: true,
           tabBarStyle: {
             backgroundColor: colors.surface,
@@ -55,13 +62,14 @@ export default function AppLayout() {
           tabBarActiveTintColor: colors.accent,
           tabBarInactiveTintColor: colors.textDim,
           tabBarLabelStyle: { fontSize: font.badge, fontWeight: '700' },
-          // The navigator's own background is near white and shows through every fade.
-          sceneStyle: { backgroundColor: colors.bg },
+          // On web even the inactive tabs are behind the list. Only the two
+          // interpolated scenes should be visible through each other.
+          sceneStyle: { backgroundColor: colors.bg, opacity: flight ? 0 : 1 },
           headerStyle: { backgroundColor: colors.bg },
           headerTintColor: colors.text,
           headerTitleStyle: { fontWeight: '800', fontSize: font.heading },
           headerShadowVisible: false,
-        }}
+        })}
       >
         <Tabs.Screen
           name="index"
@@ -71,7 +79,9 @@ export default function AppLayout() {
             // A tab without an animation is removed at once. Holding the list still
             // underneath lets the next screen fade in over it.
             animation: 'fade',
-            sceneStyleInterpolator: () => ({ sceneStyle: {} }),
+            sceneStyleInterpolator: () => ({ sceneStyle: flight?.listStyle ?? {} }),
+            // Keep both scenes attached for the whole native motion.
+            transitionSpec: { animation: 'timing', config: { duration: flight ? 500 : gentleDuration } },
             tabBarIcon: ({ color, focused }) => (
               <AnimatedTabIcon Icon={ListChecks} color={color} focused={focused} />
             ),
@@ -113,7 +123,7 @@ export default function AppLayout() {
         <Tabs.Screen name="todo/friend/[id]" options={{ href: null, title: 'Friend Task', ...backToTasks, ...detailFade(160) }} />
         <Tabs.Screen name="body-double/request" options={{ href: null, title: 'Body Double', headerLeft: () => <BackToTask />, ...detailFade(200) }} />
       </Tabs>
-      <ContainerTransform bottomInset={tabBarHeight} />
+      {overlay}
     </View>
   );
 }

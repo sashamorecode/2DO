@@ -72,7 +72,7 @@ export function FinishedRow({ todo, onReopen, onPress, ownerLabel }: Props) {
       ) : null}
     </>
   );
-  const { expand, pressHandlers, pressStyle } = useExpandingCard(todo.id, cardRef, styles.card, contents);
+  const { expand, pressHandlers, pressStyle } = useExpandingCard(todo.id, cardRef, styles.card, contents, ownerLabel ? 'todo/friend/[id]' : 'todo/[id]');
 
   return <Animated.View ref={cardRef} collapsable={false} style={[styles.card, pressStyle]}>{contents}</Animated.View>;
 }
