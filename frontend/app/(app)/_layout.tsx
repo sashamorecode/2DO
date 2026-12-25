@@ -44,7 +44,7 @@ export default function AppLayout() {
       <Tabs
         initialRouteName="index"
         screenLayout={({ route, children }) => (
-          <DetailMotion.Provider value={flight?.card && flight.detail === route.name ? flight.clock : null}>
+          <DetailMotion.Provider value={flight?.detail === route.name ? flight.motion : null}>
             {children}
           </DetailMotion.Provider>
         )}
@@ -117,10 +117,11 @@ export default function AppLayout() {
             ),
           }}
         />
-        <Tabs.Screen name="focus" options={{ href: null, title: 'Just this one', ...backToTasks, ...detailFade(160) }} />
+        {/* Not lazy: a card fills these in while it is pressed, before they are opened. */}
+        <Tabs.Screen name="focus" options={{ href: null, lazy: false, title: 'Focus', headerTitleAlign: 'left', headerTitleContainerStyle: { flex: 1, maxWidth: '100%' }, headerRightContainerStyle: { flexGrow: 0, flexBasis: 'auto' }, ...backToTasks, ...detailFade(160) }} />
         <Tabs.Screen name="todo/new" options={{ href: null, title: 'New Task', ...backToTasks, ...detailFade(160) }} />
-        <Tabs.Screen name="todo/[id]" options={{ href: null, title: 'Edit Task', headerTitleAlign: 'left', ...backToTasks, ...detailFade(160) }} />
-        <Tabs.Screen name="todo/friend/[id]" options={{ href: null, title: 'Friend Task', ...backToTasks, ...detailFade(160) }} />
+        <Tabs.Screen name="todo/[id]" options={{ href: null, lazy: false, title: 'Edit Task', headerTitleAlign: 'left', ...backToTasks, ...detailFade(160) }} />
+        <Tabs.Screen name="todo/friend/[id]" options={{ href: null, lazy: false, title: 'Friend Task', ...backToTasks, ...detailFade(160) }} />
         <Tabs.Screen name="body-double/request" options={{ href: null, title: 'Body Double', headerLeft: () => <BackToTask />, ...detailFade(200) }} />
       </Tabs>
       {overlay}

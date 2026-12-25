@@ -1,13 +1,14 @@
-import React, { useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Plus, Users } from 'lucide-react-native';
 import { celebrate } from '../../components/completion/Celebration';
 import { DateLabels } from '../../components/todo/DateLabels';
 import { Button } from '../../components/ui/Button';
 import { CheckBox } from '../../components/ui/CheckBox';
+import { DetailPart, leaveDetail } from '../../components/ui/ContainerTransform';
 import { KeyboardAwareScrollView } from '../../components/ui/KeyboardAwareScrollView';
 import { LoadState } from '../../components/ui/LoadState';
 import { Screen } from '../../components/ui/Screen';
@@ -44,7 +45,7 @@ export default function FocusScreen() {
 
   function goHome() {
     setNote('');
-    router.navigate('/(app)');
+    void leaveDetail(() => router.navigate('/(app)'));
   }
 
   if (!pending.data) {
@@ -70,7 +71,7 @@ export default function FocusScreen() {
           onNext={(message) => {
             setNote(message);
             if (next) router.setParams({ todoId: next.id });
-            else router.navigate('/(app)');
+            else void leaveDetail(() => router.navigate('/(app)'));
           }}
           onLeave={goHome}
         />
@@ -86,6 +87,7 @@ function FocusTask({ todo, next, onNext, onLeave }: {
   onLeave: () => void;
 }) {
   const router = useRouter();
+  const navigation = useNavigation();
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const todayKey = useTodayKey(user?.timezone);
@@ -95,6 +97,18 @@ function FocusTask({ todo, next, onNext, onLeave }: {
   const titleRef = useRef<View>(null);
   const [done, setDone] = useState<Todo | null>(null);
   const [firstStep, setFirstStep] = useState('');
+
+  // The task is the only thing on this screen, so it is the screen's title.
+  useLayoutEffect(() => {
+    navigation.setOptions(todo && !done ? {
+      headerTitle: () => (
+        <View ref={titleRef} collapsable={false}>
+          <Text accessibilityRole="header" numberOfLines={2} maxFontSizeMultiplier={1.3} style={styles.title}>{todo.title}</Text>
+        </View>
+      ),
+      headerRight: () => <View style={styles.dates}><DateLabels todo={todo} /></View>,
+    } : { headerTitle: undefined, headerRight: undefined });
+  }, [done, navigation, todo]);
 
   if (done) {
     const doneToday = countDoneOn(completed.data ?? [], todayKey, user?.timezone);
@@ -159,74 +173,75 @@ function FocusTask({ todo, next, onNext, onLeave }: {
 
   return (
     <>
-      <View ref={titleRef} collapsable={false}>
-        <Text accessibilityRole="header" style={styles.title}>{todo.title}</Text>
-      </View>
-      <View style={styles.dates}><DateLabels todo={todo} /></View>
-
-      {nextStep !== -1 ? (
-        <TouchableOpacity
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: false }}
-          accessibilityLabel={`Next step: ${steps[nextStep].name}`}
-          onPress={() => change((current) => ({
-            steps: current.steps?.map((step, index) => index === nextStep ? { ...step, completed: true } : step),
-          }))}
-          style={styles.step}
-        >
-          <CheckBox checked={false} />
-          <Text style={styles.stepName}>{steps[nextStep].name}</Text>
-          <Text style={styles.muted}>{nextStep + 1} of {steps.length}</Text>
-        </TouchableOpacity>
-      ) : steps.length > 0 ? (
-        <Text style={[styles.muted, { color: colors.success }]}>All steps done. Ready to tick it off?</Text>
-      ) : (
-        <View style={styles.step}>
-          <TextInput
-            value={firstStep}
-            onChangeText={setFirstStep}
-            onSubmitEditing={addFirstStep}
-            returnKeyType="done"
-            accessibilityLabel="Smallest first step"
-            placeholder="What's the smallest first step?"
-            placeholderTextColor={colors.textMuted}
-            style={styles.stepInput}
-          />
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Add first step" accessibilityState={{ disabled: !firstStep.trim() }} disabled={!firstStep.trim()} onPress={addFirstStep} style={styles.stepAdd}>
-            <Plus size={icon.md} color={firstStep.trim() ? colors.accent : colors.textDim} strokeWidth={2.2} />
+      <DetailPart order="first">
+        {nextStep !== -1 ? (
+          <TouchableOpacity
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: false }}
+            accessibilityLabel={`Next step: ${steps[nextStep].name}`}
+            onPress={() => change((current) => ({
+              steps: current.steps?.map((step, index) => index === nextStep ? { ...step, completed: true } : step),
+            }))}
+            style={styles.step}
+          >
+            <CheckBox checked={false} />
+            <Text style={styles.stepName}>{steps[nextStep].name}</Text>
+            <Text style={styles.muted}>{nextStep + 1} of {steps.length}</Text>
           </TouchableOpacity>
-        </View>
-      )}
+        ) : steps.length > 0 ? (
+          <Text style={[styles.muted, { color: colors.success }]}>All steps done. Ready to tick it off?</Text>
+        ) : (
+          <View style={styles.step}>
+            <TextInput
+              value={firstStep}
+              onChangeText={setFirstStep}
+              onSubmitEditing={addFirstStep}
+              returnKeyType="done"
+              accessibilityLabel="Smallest first step"
+              placeholder="What's the smallest first step?"
+              placeholderTextColor={colors.textMuted}
+              style={styles.stepInput}
+            />
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Add first step" accessibilityState={{ disabled: !firstStep.trim() }} disabled={!firstStep.trim()} onPress={addFirstStep} style={styles.stepAdd}>
+              <Plus size={icon.md} color={firstStep.trim() ? colors.accent : colors.textDim} strokeWidth={2.2} />
+            </TouchableOpacity>
+          </View>
+        )}
+      </DetailPart>
 
-      <FocusTimer todo={todo} />
+      <DetailPart order="second"><FocusTimer todo={todo} /></DetailPart>
 
-      <Button title="Done" onPress={() => finish(todo)} />
-      <View style={styles.row}>
-        {next ? (
+      <DetailPart order="third"><Button title="Done" onPress={() => finish(todo)} /></DetailPart>
+      <DetailPart order="fourth">
+        <View style={styles.row}>
+          {next ? (
+            <Button
+              size="sm"
+              title="Something else"
+              variant="secondary"
+              onPress={() => { stopFor(todo.id); onNext(''); }}
+              style={styles.half}
+            />
+          ) : null}
           <Button
             size="sm"
-            title="Something else"
+            title="Not today"
             variant="secondary"
-            onPress={() => { stopFor(todo.id); onNext(''); }}
+            onPress={() => {
+              stopFor(todo.id);
+              change(() => ({ planned_at: doDateInDays(1, user?.timezone) }));
+              onNext(`Moved "${todo.title}" to tomorrow.`);
+            }}
             style={styles.half}
           />
-        ) : null}
-        <Button
-          size="sm"
-          title="Not today"
-          variant="secondary"
-          onPress={() => {
-            stopFor(todo.id);
-            change(() => ({ planned_at: doDateInDays(1, user?.timezone) }));
-            onNext(`Moved "${todo.title}" to tomorrow.`);
-          }}
-          style={styles.half}
-        />
-      </View>
-      <TouchableOpacity accessibilityRole="button" onPress={() => router.push(`/(app)/body-double/request?todoId=${todo.id}`)} style={styles.link}>
-        <Users size={icon.sm} color={colors.accentLight} strokeWidth={2.2} />
-        <Text style={styles.linkText}>Ask a friend to work alongside you</Text>
-      </TouchableOpacity>
+        </View>
+      </DetailPart>
+      <DetailPart order="last">
+        <TouchableOpacity accessibilityRole="button" onPress={() => router.push(`/(app)/body-double/request?todoId=${todo.id}`)} style={styles.link}>
+          <Users size={icon.sm} color={colors.accentLight} strokeWidth={2.2} />
+          <Text style={styles.linkText}>Ask a friend to work alongside you</Text>
+        </TouchableOpacity>
+      </DetailPart>
     </>
   );
 }
@@ -239,7 +254,7 @@ function FocusTimer({ todo }: { todo: Todo }) {
   if (!own) {
     return (
       <View style={styles.timer}>
-        <Text style={styles.muted}>Pick a short stretch. You can stop any time.</Text>
+        <Text style={styles.muted}>Pick a short stretch.</Text>
         <View style={styles.row}>
           {[5, 15, 25].map((minutes) => (
             <TouchableOpacity
@@ -290,8 +305,8 @@ function FocusTimer({ todo }: { todo: Todo }) {
 const styles = StyleSheet.create({
   content: { paddingHorizontal: space.lg, paddingTop: space.xs, gap: space.md },
   note: { color: colors.success, fontSize: font.label, fontWeight: '600' },
-  title: { color: colors.text, fontSize: font.display, fontWeight: '800' },
-  dates: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  title: { color: colors.text, fontSize: font.heading, fontWeight: '800' },
+  dates: { alignItems: 'flex-end', gap: space.xs, marginLeft: space.md, marginRight: space.lg },
   muted: { color: colors.textMuted, fontSize: font.label, fontWeight: '600' },
   step: {
     minHeight: control.md,

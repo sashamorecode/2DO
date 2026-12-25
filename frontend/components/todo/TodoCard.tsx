@@ -146,7 +146,10 @@ export function TodoCard({
     ) : null}
   </>);
 
-  const { expand, pressHandlers, pressStyle } = useExpandingCard(todo.id, cardRef, styles.card, contents, readOnly ? 'todo/friend/[id]' : 'todo/[id]');
+  const { expand, pressHandlers, pressStyle } = useExpandingCard({
+    id: todo.id, view: cardRef, cardStyle: styles.card, children: contents,
+    detail: readOnly ? 'todo/friend/[id]' : 'todo/[id]', params: { id: todo.id },
+  });
 
   return (
     <Animated.View ref={cardRef} collapsable={false} style={[styles.card, pressStyle]}>

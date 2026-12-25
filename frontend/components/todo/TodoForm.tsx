@@ -357,7 +357,7 @@ export function TodoForm({
 
   return (
     <KeyboardAwareScrollView style={styles.container}>
-      <DetailPart name="title">
+      <DetailPart order="title">
         <Controller
           control={control}
           name="title"
@@ -375,7 +375,7 @@ export function TodoForm({
         />
       </DetailPart>
 
-      <DetailPart name="priority">
+      <DetailPart order="first">
         <Controller
           control={control}
           name="priority"
@@ -402,7 +402,7 @@ export function TodoForm({
         />
       </DetailPart>
 
-      <DetailPart name="dates">
+      <DetailPart order="second">
         <DateTimeField
           disabled={saving}
           label="Do date"
@@ -430,7 +430,7 @@ export function TodoForm({
         />
       </DetailPart>
 
-      <DetailPart name="steps">
+      <DetailPart order="third">
         {/* Leave resizing containers unanimated so keyboard reveal sees one final content-size change. */}
         <View style={styles.stepsSection}>
           <LayoutAnimationConfig skipEntering>
@@ -493,7 +493,7 @@ export function TodoForm({
         </View>
       </DetailPart>
 
-      <DetailPart name="notes">
+      <DetailPart order="fourth">
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityState={{ expanded: showMore }}
@@ -624,7 +624,7 @@ export function TodoForm({
         ) : null}
       </DetailPart>
 
-      <DetailPart name="save">
+      <DetailPart order="last">
         <Animated.View layout={layout}>
           <Button
             title={submitLabel}

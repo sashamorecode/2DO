@@ -96,7 +96,7 @@ export default function FriendTodoScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.content}>
-        <DetailPart name="title">
+        <DetailPart order="title">
           <View style={styles.ownerRow}>
             <Avatar username={ownerName} size={avatar.md} />
             <View style={styles.ownerTextBlock}>
@@ -110,7 +110,7 @@ export default function FriendTodoScreen() {
           </View>
         </DetailPart>
 
-        <DetailPart name="title">
+        <DetailPart order="title">
           <View style={styles.card}>
             <Text style={styles.title}>{todo.title}</Text>
 
@@ -140,7 +140,7 @@ export default function FriendTodoScreen() {
           </View>
         </DetailPart>
 
-        <DetailPart name="dates">
+        <DetailPart order="second">
           <View style={styles.card}>
             <InfoRow
               icon={<Clock size={icon.sm} color={colors.textMuted} strokeWidth={2.2} />}

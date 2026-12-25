@@ -4,7 +4,6 @@ import { AppDialog, useDialogStore } from '../../services/appDialog';
 import { Calendar as CalendarIcon, Clock as ClockIcon, X } from 'lucide-react-native';
 import { colors } from '../../constants/colors';
 import { control, font, icon, space } from '../../constants/layout';
-import { Chip } from './Chip';
 
 interface Props {
   label: string;
@@ -60,11 +59,18 @@ export function DateTimeField({ label, disabled, date, hasTime, onDate, onHasTim
       <Text style={styles.label}>{label}</Text>
       <View style={styles.choices}>
         {!date ? (
-          <>
-            <Chip disabled={disabled} label="Today" accessibilityLabel={`${label}: today`} onPress={() => pickDay(0)} />
-            <Chip disabled={disabled} label="Tomorrow" accessibilityLabel={`${label}: tomorrow`} onPress={() => pickDay(1)} />
-            <Chip disabled={disabled} label="Pick…" accessibilityLabel={`${label}: pick a date`} onPress={() => openPicker('date')} />
-          </>
+          <View style={styles.days}>
+            <TouchableOpacity disabled={disabled} accessibilityRole="button" accessibilityLabel={`${label}: today`} style={styles.value} onPress={() => pickDay(0)}>
+              <CalendarIcon size={icon.sm} color={colors.accentLight} strokeWidth={2.2} />
+              <Text style={styles.valueText}>Today</Text>
+            </TouchableOpacity>
+            <TouchableOpacity disabled={disabled} accessibilityRole="button" accessibilityLabel={`${label}: tomorrow`} style={styles.value} onPress={() => pickDay(1)}>
+              <Text style={styles.valueText}>Tomorrow</Text>
+            </TouchableOpacity>
+            <TouchableOpacity disabled={disabled} accessibilityRole="button" accessibilityLabel={`${label}: pick a date`} style={styles.value} onPress={() => openPicker('date')}>
+              <Text style={styles.valueText}>Pick…</Text>
+            </TouchableOpacity>
+          </View>
         ) : (
           <>
             <Value
@@ -126,6 +132,7 @@ const styles = StyleSheet.create({
   container: { minHeight: control.sm, flexDirection: 'row', alignItems: 'center', marginBottom: space.xs, gap: space.sm },
   label: { width: 72, color: colors.textMuted, fontSize: font.label, fontWeight: '600' },
   choices: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
+  days: { flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', columnGap: space.xl },
   valueRow: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center' },
   value: { flexShrink: 1, minHeight: control.sm, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   valueText: { flexShrink: 1, color: colors.text, fontSize: font.body, fontWeight: '600' },
