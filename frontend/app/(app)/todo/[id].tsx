@@ -124,7 +124,7 @@ export default function EditTodoScreen() {
 
   if (!todo) {
     return (
-      <Screen style={styles.screen}>
+      <Screen style={[styles.screen, styles.margins]}>
         <LoadState
           title={isOnline ? "Couldn't load this task" : "This task isn't available offline"}
           description="Your task has not been changed. Try loading it again when connected."
@@ -136,7 +136,7 @@ export default function EditTodoScreen() {
 
   return (
     <Screen style={styles.screen}>
-      {!isOnline ? <OfflineBanner message="Offline. Changes will sync when you reconnect." /> : null}
+      {!isOnline ? <View style={styles.margins}><OfflineBanner message="Offline. Changes will sync when you reconnect." /></View> : null}
       <TodoForm
         key={id}
         revision={todo.updated_at}
@@ -162,7 +162,8 @@ export default function EditTodoScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { paddingHorizontal: space.lg, paddingTop: space.xs },
+  screen: { paddingTop: space.xs },
+  margins: { paddingHorizontal: space.lg },
   centered: { justifyContent: 'center', alignItems: 'center', flex: 1 },
   actions: { flexDirection: 'row', alignItems: 'center', marginRight: space.sm },
   focusAction: {

@@ -1,5 +1,5 @@
 import React, { createContext, createRef, memo, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Animated, BackHandler, Easing, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Animated, BackHandler, Easing, Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { useNavigation, usePathname, useRouter } from 'expo-router';
 import { CommonActions } from '@react-navigation/native';
 import { getDefaultHeaderHeight } from '@react-navigation/elements';
@@ -28,7 +28,7 @@ const pace = (ms: number) => {
   return { velocity: 3.06 * speed, stiffness: 2 * speed ** 2, damping: 0.3 * speed };
 };
 const grow = { toValue: 1, ...pace(280) };
-const arrive = { toValue: 1, ...pace(240) };
+const arrive = { toValue: 1, ...pace(460) };
 const shrink = { toValue: 0, velocity: -13.1, stiffness: 72.6, damping: 17 };
 // Long enough to still be going when the card starts to fold.
 const depart = { toValue: 0, ...pace(210), velocity: -pace(210).velocity };
@@ -96,18 +96,45 @@ export function useExpandingCard({ id, view, cardStyle, children, detail, params
  * the tap at once, and the parts follow as soon as the screen is there.
  * `swap` is the moment the card's text and the real title trade places.
  */
-interface Motion { card: Animated.Value; parts: Animated.Value; swap: Animated.AnimatedInterpolation<number> }
+interface Motion {
+  card: Animated.Value;
+  parts: Animated.Value;
+  swap: Animated.AnimatedInterpolation<number>;
+  /** Sideways knock the whole screen takes as each part lands. */
+  jolt: Animated.AnimatedInterpolation<number> | number;
+  travel: typeof slam;
+}
+
+const samples = Array.from({ length: 61 }, (_, i) => i / 60);
+const starts = { first: 0, second: 0.09, third: 0.18, fourth: 0.27, last: 0.36 };
+const flightTime = 0.2;
+
+// A hit rings like a struck spring: hard at first, gone within a few frames.
+const ring = (sinceHit: number) => (sinceHit <= 0 ? 0 : Math.exp(-13 * sinceHit) * Math.sin(20 * sinceHit));
+
+// Still speeding up when it reaches its place, so it stops by hitting it.
+function slam(clock: number, start: number) {
+  const flown = Math.min(1, Math.max(0, (clock - start) / flightTime));
+  return { away: 1 - flown ** 1.6, recoil: ring(clock - start - flightTime) };
+}
+
+function fling(clock: number, start: number) {
+  return { away: Math.min(1, Math.max(0, (1 - clock - start * 0.4) / 0.5)) ** 1.6, recoil: 0 };
+}
 
 function openingMotion(): Motion {
   const parts = new Animated.Value(0);
-  return { card: new Animated.Value(0), parts, swap: range(parts, 0.05, 0.25, 0, 1) };
+  return { card: new Animated.Value(0), parts, swap: range(parts, 0.03, 0.13, 0, 1), travel: slam, jolt: parts.interpolate({
+    inputRange: samples,
+    outputRange: samples.map((clock) => -9 * Object.values(starts).reduce((sum, start) => sum + ring(clock - start - flightTime), 0)),
+  }) };
 }
 
 // On the way back the title stays until the row has been measured and the card
 // is there to take it over.
 function closingMotion(): Motion {
   const card = new Animated.Value(1);
-  return { card, parts: new Animated.Value(1), swap: range(card, 0.3, 0.55, 0, 1) };
+  return { card, parts: new Animated.Value(1), swap: range(card, 0.3, 0.55, 0, 1), travel: fling, jolt: 0 };
 }
 
 // Navigation may stack the incoming tab above or below the outgoing one.
@@ -122,7 +149,6 @@ function transition(detail: Detail, motion: Motion, card: Card | null) {
 
   // Native interpolation has no easing option. Sample the curve once so the
   // leading edge and the header travel together, even across a slow JS frame.
-  const samples = Array.from({ length: 31 }, (_, i) => i / 30);
   const growth = motion.card.interpolate({
     inputRange: samples,
     outputRange: samples.map(containerEase),
@@ -134,7 +160,7 @@ function transition(detail: Detail, motion: Motion, card: Card | null) {
     listStyle: { opacity: range(motion.card, 0.12, 0.19, 1, 0) },
     detailStyle: {
       opacity: range(motion.card, 0.12, 0.18, 0, 1),
-      transform: [{ translateY: top }],
+      transform: [{ translateY: top }, { translateX: motion.jolt }],
     },
   };
 }
@@ -144,25 +170,21 @@ function range(clock: Animated.Value | Animated.AnimatedInterpolation<number>, s
 }
 
 export const DetailMotion = createContext<Motion | null>(null);
-const starts = { first: 0, second: 0.06, third: 0.13, fourth: 0.2, last: 0.28 };
 
 // These wrappers stay mounted at rest so a transition never resets a field,
 // scroll offset or the form's focus/blur subscription.
 export function DetailPart({ order, children }: { order: 'title' | keyof typeof starts; children: React.ReactNode }) {
   const motion = useContext(DetailMotion);
+  const { width } = useWindowDimensions();
   const style = useMemo(() => {
     if (!motion) return;
     if (order === 'title') return { opacity: range(motion.swap, 0.25, 0.85, 0, 1) };
-    const start = starts[order];
-    return {
-      opacity: range(motion.parts, start, start + 0.3, 0, 1),
-      transform: [{ translateY: motion.parts.interpolate({
-        inputRange: [start, start + 0.24, start + 0.46, start + 0.7],
-        outputRange: [space.xl, space.sm, space.xxs, 0],
-        extrapolate: 'clamp',
-      }) }],
-    };
-  }, [motion, order]);
+    const path = samples.map((clock) => motion.travel(clock, starts[order]));
+    return { transform: [
+      { translateX: motion.parts.interpolate({ inputRange: samples, outputRange: path.map(({ away, recoil }) => away * width - 22 * recoil) }) },
+      { rotate: motion.parts.interpolate({ inputRange: samples, outputRange: path.map(({ away, recoil }) => `${3 * Math.min(1, away * 3) - 2.5 * recoil}deg`) }) },
+    ] };
+  }, [motion, order, width]);
   return <Animated.View style={style}>{children}</Animated.View>;
 }
 

@@ -303,7 +303,7 @@ function FocusTimer({ todo }: { todo: Todo }) {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: space.lg, paddingTop: space.xs, gap: space.md },
+  content: { paddingHorizontal: space.lg, paddingTop: space.md, gap: space.md },
   note: { color: colors.success, fontSize: font.label, fontWeight: '600' },
   title: { color: colors.text, fontSize: font.heading, fontWeight: '800' },
   dates: { alignItems: 'flex-end', gap: space.xs, marginLeft: space.md, marginRight: space.lg },

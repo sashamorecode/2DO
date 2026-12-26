@@ -356,7 +356,7 @@ export function TodoForm({
   }
 
   return (
-    <KeyboardAwareScrollView style={styles.container}>
+    <KeyboardAwareScrollView contentContainerStyle={styles.container}>
       <DetailPart order="title">
         <Controller
           control={control}
@@ -640,7 +640,8 @@ export function TodoForm({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  // Inside the scroller, so parts sliding in are not cut off at the page margin.
+  container: { paddingHorizontal: space.lg },
   priorityRow: { flexDirection: 'row', gap: space.sm, marginBottom: space.md },
   priorityBtn: {
     minHeight: control.sm,
